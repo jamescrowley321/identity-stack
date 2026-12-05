@@ -18,9 +18,33 @@ persist_path() {
   return 0
 }
 
+# Download a release archive and extract it only if its SHA-256 matches the
+# pinned one. Nothing fetched from the network is executed unchecked.
+fetch_verified() { # url sha256 destdir [tar flags...]
+  local url=$1 sum=$2 dest=$3 tmp
+  shift 3
+  tmp=$(mktemp) || return 1
+  if curl -fsSL "$url" -o "$tmp" 2> /dev/null \
+    && echo "$sum  $tmp" | sha256sum -c --status - \
+    && mkdir -p "$dest" && tar -x -f "$tmp" -C "$dest" "$@"; then
+    rm -f "$tmp"
+    return 0
+  fi
+  rm -f "$tmp"
+  return 1
+}
+
 # uv runs the backend's Python.
 if ! command -v uv > /dev/null; then
-  curl -LsSf https://astral.sh/uv/install.sh 2> /dev/null | sh > /dev/null 2>&1
+  case "$(uname -m)" in
+    x86_64) uv_arch=x86_64 uv_sum=68a509da24b06b4223a1c0175fb5eb5bc79342b76cbeff0cfe51ac3f5b17b6b2 ;;
+    aarch64 | arm64) uv_arch=aarch64 uv_sum=9bf43b4d1a07665bf64d4c4e710930b382321a785e0eb10aac07f46471f86a31 ;;
+    *) uv_arch= ;;
+  esac
+  if [[ -n "$uv_arch" ]]; then
+    fetch_verified "https://github.com/astral-sh/uv/releases/download/0.12.5/uv-$uv_arch-unknown-linux-gnu.tar.gz" \
+      "$uv_sum" "$HOME/.local/bin" -z --strip-components=1
+  fi
   export PATH="$HOME/.local/bin:$PATH"
   persist_path "$HOME/.local/bin"
 fi
@@ -55,8 +79,20 @@ if [[ "$(node_major)" != 22 ]]; then
   [[ -s "$NVM_DIR/nvm.sh" ]] && . "$NVM_DIR/nvm.sh" > /dev/null 2>&1
   if command -v nvm > /dev/null; then
     nvm install 22 > /dev/null 2>&1 && nvm use 22 > /dev/null 2>&1
-  elif command -v npm > /dev/null; then
-    npm install -g n > /dev/null 2>&1 && n 22 > /dev/null 2>&1 && hash -r
+  else
+    # No nvm: unpack the official Node 22 release, checksum-pinned.
+    case "$(uname -m)" in
+      x86_64) node_arch=x64 node_sum=cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8 ;;
+      aarch64 | arm64) node_arch=arm64 node_sum=2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09 ;;
+      *) node_arch= ;;
+    esac
+    node_home="$HOME/.local/node-v22.23.5"
+    if [[ -n "$node_arch" ]] \
+      && fetch_verified "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-$node_arch.tar.xz" \
+        "$node_sum" "$node_home" -J --strip-components=1; then
+      export PATH="$node_home/bin:$PATH"
+      hash -r
+    fi
   fi
   set -u
 fi
