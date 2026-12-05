@@ -5,6 +5,7 @@ Requires DESCOPE_CLIENT_ID, DESCOPE_CLIENT_SECRET, and DESCOPE_MANAGEMENT_KEY.
 """
 
 import re
+from urllib.parse import urlparse
 
 import pytest
 from playwright.sync_api import Page, Request, Response, expect
@@ -115,14 +116,20 @@ def test_logout_no_descope_401(auth_page: Page):
     network_errors: list[Response] = []
     failed_requests: list[Request] = []
 
+    def _is_descope(url: str) -> bool:
+        # Compare the parsed host, not a substring: "descope.com" anywhere in a
+        # URL (a path, a query, evil-descope.com) is not a Descope host.
+        host = urlparse(url).hostname or ""
+        return host == "descope.com" or host.endswith(".descope.com")
+
     def _capture_descope_errors(resp: Response) -> None:
         # Capture any 4xx/5xx response to Descope OIDC logout endpoints
-        if "descope.com" in resp.url and resp.status >= 400:
+        if _is_descope(resp.url) and resp.status >= 400:
             network_errors.append(resp)
 
     def _capture_descope_failures(req: Request) -> None:
         # Capture connection-level failures (DNS, refused, timeout) to Descope
-        if "descope.com" in req.url:
+        if _is_descope(req.url):
             failed_requests.append(req)
 
     auth_page.on("response", _capture_descope_errors)
