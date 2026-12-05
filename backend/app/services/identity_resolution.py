@@ -37,7 +37,7 @@ tracer = trace.get_tracer(__name__)
 
 try:
     IDENTITY_CACHE_TTL = int(knob("IDENTITY_CACHE_TTL", "300"))
-except (ValueError, TypeError):
+except ValueError, TypeError:
     logger.warning("Invalid IDENTITY_CACHE_TTL value, using default 300s")
     IDENTITY_CACHE_TTL = 300
 
@@ -287,7 +287,7 @@ async def _handle_invalidation_event(redis_client: Redis, event: dict[str, Any])
         # Validate entity_id is a well-formed UUID
         try:
             uuid.UUID(entity_id)
-        except (ValueError, AttributeError):
+        except ValueError, AttributeError:
             logger.warning("Invalid entity_id in user invalidation event: %s", entity_id)
             return
 
