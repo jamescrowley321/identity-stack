@@ -10,12 +10,14 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+# Read-only by default; a job that needs more asks for it.
+permissions:
+  contents: read
+
 jobs:
   pip-audit:
     name: pip-audit (Python SCA)
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     env:
       # Suppressed pip-audit findings, space-separated vuln IDs (CVE, PYSEC or
       # GHSA). The project rule is that CVEs are fixed, not ignored: an entry
@@ -31,23 +33,16 @@ jobs:
       #   CVE-2026-4539 - pygments ReDoS in the AdlLexer, fixed in 2.20.0;
       #     uv.lock resolves pygments 2.21.0 (dev-only, via pytest and rich).
       #   CVE-2026-3219 - pip accepted concatenated ZIP/tar archives, fixed in
-      #     26.1; this job installs pip>=26.1 and uv.lock pins pip 26.2.1.
+      #     26.1; uv.lock pins pip 26.2.1.
       PIP_AUDIT_IGNORES: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies
-        run: |
-          cd backend
-          pip install --upgrade "pip>=26.1"
-          pip install -e ".[dev]"
-          pip install pip-audit
+      # pip-audit comes from backend/uv.lock (dev group), installed hash-checked
+      # by uv; nothing is pip-installed unpinned.
+      - uses: ./.github/actions/setup-backend
 
       - name: Check suppressions match the Makefile
         run: |
@@ -66,11 +61,20 @@ jobs:
       # finding is gone, so a stale entry can't sit here unnoticed.
       - name: Run pip-audit
         run: |
-          # The report goes outside the checkout so a committed file can't stand in for it.
+          # Audit exactly what uv.lock pins, every extra and group included, with
+          # hashes required. py-identity-model is a git dependency with no hash
+          # and no PyPI release at its pinned commit, so it is left out; its own
+          # dependencies are still audited. --disable-pip: nothing is installed.
+          # The report goes outside the checkout so a committed file can't
+          # stand in for it.
           report="$RUNNER_TEMP/pip-audit.json"
           rm -f "$report"
+          (cd backend && uv export --locked --format requirements-txt --no-emit-project \
+            --no-emit-package py-identity-model --all-extras \
+            -o "$RUNNER_TEMP/requirements.txt")
           set +e
-          pip-audit --desc --format json --output "$report"
+          pip-audit --desc --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt" \
+            --format json --output "$report"
           status=$?
           set -e
           if [ ! -s "$report" ]; then

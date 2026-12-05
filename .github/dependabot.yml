@@ -81,3 +81,12 @@ updates:
       actions-major:
         patterns: ["*"]
         update-types: ["major"]
+
+  # Base images in the Dockerfiles are pinned by digest; this moves the pins.
+  - package-ecosystem: "docker"
+    directories: ["/backend", "/frontend"]
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7

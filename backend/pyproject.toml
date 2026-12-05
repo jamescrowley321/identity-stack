@@ -2,6 +2,7 @@
 name = "identity-stack-backend"
 version = "0.1.0"
 description = "FastAPI backend for Identity Stack"
+license = "Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [
     # Capped <0.137: FastAPI 0.137 changed include_router to append a lazy

@@ -132,8 +132,10 @@ fi
 
 # ── AC3: Expired JWT rejection ──
 header "AC3: Expired JWT rejection through Tyk"
-# nosemgrep: generic.secrets.security.detected-jwt-token.detected-jwt-token
-EXPIRED_JWT="eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjoxMDAwMDAwMDAwfQ.invalid-signature"
+# Build the token at run time rather than committing a JWT literal: an RS256
+# header, {"sub":"test","exp":1000000000} (expired in 2001), and a bogus signature.
+b64url() { printf '%s' "$1" | base64 | tr -d '=\n' | tr '/+' '_-'; }
+EXPIRED_JWT="$(b64url '{"alg":"RS256","typ":"JWT"}').$(b64url '{"sub":"test","exp":1000000000}').invalid-signature"
 set +e
 EXPIRED_CODE=$(curl -s -o /dev/null -w '%{http_code}' \
     --connect-timeout 5 --max-time 10 \
