@@ -15,7 +15,7 @@ A comprehensive reference project demonstrating a provider-independent identity 
 └───────────────┬────────────────────┘
                 │ REST API
 ┌───────────────▼────────────────────┐
-│  FastAPI Backend (Python 3.12+)    │
+│  FastAPI Backend (Python 3.14+)    │
 │  - py-identity-model (token authN) │
 │  - RBAC + Descope FGA (authZ)      │
 │  - Canonical identity store +      │
@@ -44,7 +44,7 @@ The backend runs in one of two **deployment modes** (`DEPLOYMENT_MODE`): *standa
 | UI Framework | Tailwind CSS v4 + shadcn/ui (Radix) | Design system and components |
 | Routing | React Router 7 | Client-side routing |
 | Auth (Frontend) | react-oidc-context + oidc-client-ts | Vendor-agnostic OIDC |
-| Backend | FastAPI (Python 3.12+) | REST API |
+| Backend | FastAPI (Python 3.14+) | REST API |
 | Auth (Backend) | py-identity-model (5.0.0 pre-release, pinned to a commit) | Vendor-agnostic token validation; enforces each provider's signing-algorithm allowlist, refuses HMAC algorithms and weak keys, and pulls cryptography>=50 (PYSEC-2026-3552/3553/3554 fixes) |
 | Data | PostgreSQL + SQLModel / SQLAlchemy 2 + Alembic | Canonical identity store, migrations |
 | Observability | OpenTelemetry | Tracing (OTLP export) |
@@ -53,8 +53,8 @@ The backend runs in one of two **deployment modes** (`DEPLOYMENT_MODE`): *standa
 
 ## Prerequisites
 
-- Node.js 22+
-- Python 3.12+ and [uv](https://docs.astral.sh/uv/)
+- Node.js 26+ (Active LTS)
+- Python 3.14+ and [uv](https://docs.astral.sh/uv/)
 - PostgreSQL (or use Docker Compose, which runs `postgres:16-alpine`)
 - Docker, for `make test-unit`, `make test-integration` and the Compose stack
 - Terraform 1.6+ and an HCP Terraform login (`infra/main.tf` uses a `cloud {}` block)
