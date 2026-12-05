@@ -3,7 +3,7 @@ name = "identity-stack-backend"
 version = "0.1.0"
 description = "FastAPI backend for Identity Stack"
 license = "Apache-2.0"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = [
     # Capped <0.137: FastAPI 0.137 changed include_router to append a lazy
     # `_IncludedRouter` proxy to app.routes instead of flattening child routes.
@@ -61,7 +61,7 @@ include = ["app*"]
 
 [tool.ruff]
 line-length = 120
-target-version = "py312"
+target-version = "py314"
 
 [tool.ruff.lint]
 # TID251 enforces the house rules in docs/conventions.md; G004/G010 keep log calls lazy.
