@@ -10,6 +10,10 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+# Read-only by default; a job that needs more asks for it.
+permissions:
+  contents: read
+
 jobs:
   pip-audit:
     name: pip-audit (Python SCA)
@@ -17,19 +21,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
+      # pip-audit comes from backend/uv.lock (dev group), installed hash-checked
+      # by uv; nothing is pip-installed unpinned.
+      - uses: ./.github/actions/setup-backend
 
-      - name: Install dependencies
+      # Audit exactly what uv.lock pins, every extra and group included, with
+      # hashes required. py-identity-model is a git dependency with no hash and
+      # no PyPI release at its pinned commit, so it is left out; its own
+      # dependencies are still audited. --disable-pip: nothing is installed.
+      - name: Run pip-audit
         run: |
           cd backend
-          pip install --upgrade "pip>=26.1"
-          pip install -e ".[dev]"
-          pip install pip-audit
-
-      - name: Run pip-audit
-        run: pip-audit --desc --ignore-vuln CVE-2026-4539 --ignore-vuln CVE-2026-3219
+          uv export --locked --format requirements-txt --no-emit-project \
+            --no-emit-package py-identity-model --all-extras \
+            -o "$RUNNER_TEMP/requirements.txt"
+          pip-audit --desc --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
 
   npm-audit:
     name: npm audit (JS SCA)

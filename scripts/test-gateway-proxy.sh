@@ -95,8 +95,10 @@ fi
 # ── AC4: Invalid/expired JWT rejected with 401 ──
 header "AC4: Invalid JWT rejection"
 # Test against /api/me (a protected endpoint) — /api/health is auth-exempt
-# nosemgrep: generic.secrets.security.detected-jwt-token.detected-jwt-token
-INVALID_JWT="eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjoxMDAwMDAwMDAwfQ.invalid-signature"
+# Build the token at run time rather than committing a JWT literal: an RS256
+# header, {"sub":"test","exp":1000000000} (expired in 2001), and a bogus signature.
+b64url() { printf '%s' "$1" | base64 | tr -d '=\n' | tr '/+' '_-'; }
+INVALID_JWT="$(b64url '{"alg":"RS256","typ":"JWT"}').$(b64url '{"sub":"test","exp":1000000000}').invalid-signature"
 INVALID_CODE=$(curl -s -o /dev/null -w '%{http_code}' \
     -H "Authorization: Bearer ${INVALID_JWT}" \
     "${TYK_URL}/api/me" 2>/dev/null || echo "000")
