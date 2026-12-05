@@ -33,7 +33,7 @@ def get_rate_limit_key(request: Request) -> str:
             sub = claims.get("sub")
             if sub:
                 return str(sub)
-    except (AttributeError, TypeError):
+    except AttributeError, TypeError:
         logger.debug("Could not extract claims for rate limit key, falling back to IP")
     return get_remote_address(request)
 
@@ -45,7 +45,7 @@ def _get_retry_after(exc: RateLimitExceeded) -> str:
     """Derive Retry-After seconds from the rate limit that was exceeded."""
     try:
         return str(int(exc.limit.limit.get_expiry()))
-    except (AttributeError, TypeError):
+    except AttributeError, TypeError:
         pass
     # Parse window from detail string (e.g. "10 per 1 minute")
     detail = getattr(exc, "detail", "") or ""

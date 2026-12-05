@@ -70,7 +70,7 @@ def _is_fernet_token(value: str) -> bool:
     """Whether the value has a Fernet token's shape: url-safe base64 opening with version byte 0x80."""
     try:
         return base64.urlsafe_b64decode(value.encode())[:1] == b"\x80"
-    except (ValueError, binascii.Error):
+    except ValueError, binascii.Error:
         return False
 
 

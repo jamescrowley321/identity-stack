@@ -1,12 +1,12 @@
 name: Set up backend
-description: Python 3.12 + uv, then a locked install of backend/uv.lock onto PATH.
+description: Python 3.14 + uv, then a locked install of backend/uv.lock onto PATH.
 
 runs:
   using: composite
   steps:
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
-        python-version: "3.12"
+        python-version: "3.14"
 
     # Cache uv's package cache keyed on the lockfile, so each job links the
     # locked wheels from the cache instead of re-downloading them.
@@ -23,5 +23,5 @@ runs:
       shell: bash
       run: |
         cd backend
-        uv sync --locked --python 3.12
+        uv sync --locked --python 3.14
         echo "$PWD/.venv/bin" >> "$GITHUB_PATH"

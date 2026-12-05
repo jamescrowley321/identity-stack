@@ -111,7 +111,7 @@ async def custom_attributes_if_available(
     """
     try:
         return await custom_attributes_if_served(request, session)
-    except (HTTPException, IdentityErrorRaised):
+    except HTTPException, IdentityErrorRaised:
         raise
     except Exception:
         logger.exception("the sync adapter's custom attributes could not be built")
