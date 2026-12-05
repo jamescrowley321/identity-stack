@@ -6,7 +6,7 @@ identity-stack is an identity platform built around a **canonical identity store
 
 | Component | Stack | Role |
 |-----------|-------|------|
-| Backend | FastAPI (Python 3.12+) | REST API, token validation, canonical store, provider sync |
+| Backend | FastAPI (Python 3.14+) | REST API, token validation, canonical store, provider sync |
 | Frontend | React 19 + Vite + TypeScript | SPA; OIDC login via `react-oidc-context` |
 | Datastore | PostgreSQL + SQLModel/SQLAlchemy 2 + Alembic | Canonical identity store and migrations |
 | Gateway (optional) | Tyk | Edge auth/routing in gateway deployment mode — see [`tyk/README.md`](../tyk/README.md) |

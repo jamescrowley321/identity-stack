@@ -96,7 +96,7 @@ def _refusal_detail(body: str) -> str:
     """A store's refusal as the routes answer it: its ``message``, cut to 200 characters."""
     try:
         data = json.loads(body)
-    except (json.JSONDecodeError, TypeError):
+    except json.JSONDecodeError, TypeError:
         data = None
     if isinstance(data, dict) and isinstance(data.get("message"), str):
         return f"Validation error: {data['message'][:200]}"

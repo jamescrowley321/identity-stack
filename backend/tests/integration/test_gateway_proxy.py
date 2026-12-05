@@ -25,7 +25,7 @@ def gateway_url():
         httpx.get(f"{TYK_URL}/api/health", timeout=5.0)
         # Gateway is reachable — even a 401 means it's up
         return TYK_URL
-    except (httpx.ConnectError, httpx.TimeoutException):
+    except httpx.ConnectError, httpx.TimeoutException:
         pytest.skip("Tyk gateway not running — start with: docker compose --profile gateway up")
 
 
