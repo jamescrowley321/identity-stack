@@ -35,6 +35,17 @@ resource "github_actions_secret" "descope_client_secret" {
 # Regenerating it was never necessary anyway: a token that has expired stays
 # expired, so this is a static fixture, not derived infrastructure. It is now an
 # ordinary sensitive input, guarded the same way the other CI secrets are.
+# The old minting resource is still in the workspace state (the last apply
+# predates its removal). Forget it rather than destroy it: it never stood for
+# anything outside Terraform, and forgetting keeps the plan at 0 to destroy.
+removed {
+  from = terraform_data.expired_token
+
+  lifecycle {
+    destroy = false
+  }
+}
+
 resource "github_actions_secret" "descope_expired_token" {
   repository      = var.github_repository
   secret_name     = "DESCOPE_EXPIRED_TOKEN"
@@ -69,5 +80,5 @@ resource "github_actions_secret" "e2e_test_email" {
 resource "github_actions_secret" "e2e_test_tenant_id" {
   repository      = var.github_repository
   secret_name     = "E2E_TEST_TENANT_ID"
-  plaintext_value = descope_tenant.acme.id
+  plaintext_value = var.descope_tenant_acme_id
 }

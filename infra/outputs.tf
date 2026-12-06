@@ -21,10 +21,10 @@ output "integration_test_access_key_cleartext" {
 
 output "tenant_acme_id" {
   description = "Tenant ID for Acme Corp"
-  value       = descope_tenant.acme.id
+  value       = var.descope_tenant_acme_id
 }
 
 output "tenant_globex_id" {
   description = "Tenant ID for Globex Inc"
-  value       = descope_tenant.globex.id
+  value       = var.descope_tenant_globex_id
 }

@@ -14,7 +14,7 @@ resource "descope_access_key" "acme_api" {
   description = "Programmatic access for Acme Corp integrations"
 
   tenants = [{
-    tenant_id = descope_tenant.acme.id
+    tenant_id = var.descope_tenant_acme_id
     roles     = [descope_role.viewer.name]
   }]
 }
