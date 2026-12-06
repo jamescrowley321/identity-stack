@@ -10,7 +10,7 @@ identity-stack is an identity platform built around a **canonical identity store
 | Frontend | React 19 + Vite + TypeScript | SPA; OIDC login via `react-oidc-context` |
 | Datastore | PostgreSQL + SQLModel/SQLAlchemy 2 + Alembic | Canonical identity store and migrations |
 | Gateway (optional) | Tyk | Edge auth/routing in gateway deployment mode — see [`tyk/README.md`](../tyk/README.md) |
-| Infra | Terraform + [descope provider fork](https://github.com/jamescrowley321/terraform-provider-descope) | Descope project configuration as code (`infra/`) |
+| Infra | Terraform + official [Descope provider](https://registry.terraform.io/providers/descope/descope/latest) (`descope/descope`) | Descope project configuration as code (`infra/`); tenants are managed outside Terraform |
 
 The backend serves interactive API docs at **`/docs`** (Scalar) and **`/redoc`** (ReDoc); the OpenAPI schema is at `/openapi.json`.
 

@@ -9,7 +9,7 @@ There are **five separate Terraform roots**, each with its own state:
 
 | Root | Providers | TFC workspace | State in-repo? |
 |------|-----------|---------------|----------------|
-| `infra/` | descope (fork `jamescrowley321/descope` `~>1.0`), github (`~>6.0`) | `jamescrowley321/identity-stack-dev` | yes (`main.tf` `cloud{}`) |
+| `infra/` | descope (official `descope/descope` `~>1.4`; the fork `jamescrowley321/descope` until 2026-12), github (`~>6.0`) | `jamescrowley321/identity-stack-dev` | yes (`main.tf` `cloud{}`) |
 | `infra/ory/` | ory (`ory/ory` `~>26.3`) | tags `identity-stack` + `ory` (`identity-stack-ory-dev`/`-prod`) | yes (`versions.tf` `cloud{}`); the bootstrap state was local — one-time `terraform init -migrate-state` |
 | `infra/keycloak/` | keycloak (`keycloak/keycloak` `~>5.10`), random (`hashicorp/random` `~>3.6`) | none | **no** — local state, git-ignored; targets the compose Keycloak only |
 | `infra/zitadel/` | zitadel (`zitadel/zitadel` `~>3.8`), random (`hashicorp/random` `~>3.6`) | none | **no** — local state (`infra/zitadel/terraform.tfstate`), git-ignored; targets the compose Zitadel only |
@@ -25,7 +25,8 @@ exported in the shell that runs Terraform. No tfvars file holds a credential.
 
 ## What TF manages today
 
-- **Descope** (`infra/`): the shared project (imported, `prevent_destroy`), tenants `acme`/`globex`, 12 permissions + 4 roles (`owner`/`admin`/`member`/`viewer`, all imported), access keys `integration_tests` (CI client-creds) + `acme_api`, and the FGA schema.
+- **Descope** (`infra/`): the shared project (imported, `prevent_destroy`, and the provider's default deletion protection), its session settings (`descope_session_settings`, imported), 12 permissions + 4 roles (`owner`/`admin`/`member`/`viewer`, all imported), access keys `integration_tests` (CI client-creds) + `acme_api`, the CI management key, and the FGA schema (imported).
+- **Not managed: Descope tenants.** The tenants `Acme Corp` and `Globex Inc` are created and changed in Descope (console or management API). The root takes their IDs as the inputs `descope_tenant_acme_id` and `descope_tenant_globex_id`, which feed the `acme_api` access key, the `E2E_TEST_TENANT_ID` secret and the `tenant_*_id` outputs. Why: the root moved from the fork to the official `descope/descope` provider in 2026-12, and the official provider has no `descope_tenant` resource as of v1.4.0 (2026-11-30); the upstream pull request that would have added one, descope/terraform-provider-descope#344, was closed unmerged on 2026-12-02. The tenants left Terraform through `removed { destroy = false }` blocks and `terraform state rm`, so neither was deleted.
 - **GitHub** (`infra/github.tf`): pushes 7 CI secrets (see table).
 - **Ory** (`infra/ory/`): project + config (JWT AT, PKCE), a project admin API key (state-only), the public SPA OAuth2 client, identity schema, optional org.
 - **Shared test fixture** (`infra/fixtures/test-identities.json`): the test tenants, users, memberships and canonical roles. `infra/keycloak` and `infra/zitadel` build theirs from it, and the backend's Keycloak and Zitadel suites take user names from it. It records the Descope tenant each tenant maps to; the Descope and Ory roots are not built from it. See [`fixtures/README.md`](fixtures/README.md).
@@ -79,7 +80,7 @@ these outputs: adding them would change their HCP Terraform workspaces.
 | `DESCOPE_EXPIRED_TOKEN` | `var.descope_expired_token` (sensitive, no default) | var | CI integ (negative auth tests) | ok — static fixture (an expired token stays expired); `validation` + resource `precondition` refuse a blank value. Re-mint only if the project's signing keys change |
 | `DESCOPE_MANAGEMENT_KEY` | `descope_management_key.ci_e2e.cleartext` (TF-minted, `infra/management_key.tf`) | resource | CI e2e | ok — always populated; rotate by tainting `descope_management_key.ci_e2e`. Was a `var` defaulting to `""` (the root cause of the E2E gap) until #410. Provider *auth* still uses the hand-set workspace env var — separate |
 | `E2E_TEST_EMAIL` | `var.e2e_test_email` (no default) | var | CI e2e | ok — `validation` refuses a blank value |
-| `E2E_TEST_TENANT_ID` | `descope_tenant.acme.id` | resource | CI e2e | ok |
+| `E2E_TEST_TENANT_ID` | `var.descope_tenant_acme_id` (no default; tenant managed outside TF) | var | CI e2e | ok — `validation` refuses an empty or non-tenant value |
 | GitHub provider token | manual TFC env var | manual | `terraform apply` | not codified |
 | `ORY_WORKSPACE_API_KEY` | manual env / TFC var | manual | Ory provider auth | not in TF; rotation pending (#375) |
 | `ory_project_api_key.tf` | `ory_project_api_key` resource | resource | (intended) backend OrySyncAdapter | **state-only; no route to runtime** |
