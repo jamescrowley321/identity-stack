@@ -13,11 +13,13 @@ dependencies = [
     # Revisit when slowapi ships a fix for the new inclusion model.
     "fastapi>=0.115.0,<0.137",
     "uvicorn[standard]>=0.34.0,<1",
-    # The 5.0.0 pre-release, pinned to one commit of the library's repository: v5
-    # pre-releases are not on PyPI, and their release assets are deleted when the
-    # next one is cut. The commit carries TokenValidationConfig.token_issuers
-    # (identity-model#1184), which Descope's three issuer forms need. Move the pin
-    # to a release/v5 commit once that merges; replace with ">=5.0.0,<6" when
+    # The 5.0.0 pre-release, pinned to one commit of the library's repository. The
+    # commit carries TokenValidationConfig.token_issuers (identity-model#1184),
+    # which Descope's three issuer forms need. v5 pre-releases are published to
+    # PyPI: 5.0.0a1 (2026-11-26) is there and includes identity-model#1184, so the
+    # pin can move to "py-identity-model==5.0.0a1" or a later pre-release instead
+    # of this commit, which is the pull request's head rather than a release/v5
+    # commit. Replace with ">=5.0.0,<6" when
     # 5.0.0 is released (#584). The installed version reads 4.1.1: the library's
     # version is set when it is released, not in the repository. From 4.1.1 the library enforces
     # TokenValidationConfig.algorithms in discovery mode; 5.x also refuses HMAC
