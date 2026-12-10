@@ -541,6 +541,10 @@ class TestTheRegisters:
     def test_the_guard_is_on_exactly_the_descope_backed_routes(self):
         assert _routes_depending_on(require_descope_principal) == DESCOPE_BACKED_ROUTES
 
+    def test_no_route_is_descope_backed(self):
+        """A route added here needs a test that a canonical principal is refused on it."""
+        assert DESCOPE_BACKED_ROUTES == frozenset()
+
     def test_every_route_that_takes_a_tenant_is_in_one_register(self):
         takes_a_tenant = _routes_depending_on(get_tenant_id) | _routes_depending_on(get_tenant_access)
 
@@ -655,15 +659,6 @@ class TestDescopesAccessKeysServeDescopePrincipalsOnly:
 
 class TestACanonicalProviderPrincipalIsRefused:
     """The Ory caller is an active owner of one tenant, so only the guard stands in the way."""
-
-    @pytest.mark.parametrize(("method", "path"), sorted(DESCOPE_BACKED_ROUTES))
-    def test_on_every_descope_backed_route(self, client, store, descope_client, method, path):
-        response = client.request(method, _url(path), headers=_bearer(ORY_OWNER))
-
-        assert _refused(response, method, path) == _refusal(method, path)
-        # Refused before Descope is called and before the canonical model is read.
-        assert descope_client.mock_calls == []
-        assert store.calls == []
 
     def test_naming_its_tenant_changes_nothing(self, client, descope_client):
         response = client.get("/api/members", headers={**_bearer(ORY_OWNER), "X-Tenant-ID": TENANT_A})
@@ -827,21 +822,6 @@ class TestRoleAssignmentInADescopeDeployment:
 
 class TestProjectWideStateInADescopeDeployment:
     """Role and permission definitions and the FGA schema belong to no tenant; a Descope principal reaches them."""
-
-    @pytest.mark.parametrize(("method", "path"), sorted(DESCOPE_PROJECT_ROUTES))
-    def test_an_admin_of_one_of_several_tenants_is_refused(
-        self, client, store, descope_client, role_service, permission_service, method, path
-    ):
-        """Naming the tenant the caller administers would pass ``require_role``: the guard (or gate) refuses it."""
-        store.roles = MEMBER_OF_A_ADMIN_OF_B
-
-        response = client.request(method, _url(path), headers={**_bearer(ORY_OWNER), "X-Tenant-ID": TENANT_B})
-
-        assert _refused(response, method, path) == _refusal(method, path)
-        assert descope_client.mock_calls == []
-        assert role_service.mock_calls == []
-        assert permission_service.mock_calls == []
-        assert store.calls == []
 
     def test_a_descope_admin_lists_the_role_definitions(self, client, role_service):
         role_service.list_roles.return_value = Ok([{"id": RESOURCE_ID, "name": "editor"}])
