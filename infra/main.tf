@@ -14,9 +14,11 @@ terraform {
   }
 
   required_providers {
+    # The official provider. Until 2026-12 this root used the fork
+    # jamescrowley321/descope; the move is recorded in PROVIDERS.md.
     descope = {
-      source  = "jamescrowley321/descope"
-      version = "~> 1.0"
+      source  = "descope/descope"
+      version = "~> 1.4"
     }
     github = {
       source  = "integrations/github"
@@ -25,9 +27,10 @@ terraform {
   }
 }
 
-provider "descope" {
-  project_id = var.descope_project_id
-}
+# Authenticates with the DESCOPE_MANAGEMENT_KEY environment variable. The
+# official provider takes no project_id (it is deprecated and ignored there):
+# every project-scoped resource names its project with its own project_id.
+provider "descope" {}
 
 provider "github" {
   owner = "jamescrowley321"

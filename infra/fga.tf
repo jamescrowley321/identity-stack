@@ -8,7 +8,19 @@
 # chomp() every plan reports `descope_fga_schema.main` as changed and every
 # apply is a no-op that "succeeds" — a permanent diff that would camouflage a
 # real schema wipe, which is exactly the failure this resource has hit before.
+#
+# Imported (import ID = project ID): the official provider keeps FGA state in a
+# different shape from the fork's, so the fork's state entry is removed with
+# `terraform state rm` during the provider migration and adopted again here.
+# Creating this resource without an import would overwrite the live schema.
+import {
+  to = descope_fga_schema.main
+  id = var.descope_project_id
+}
+
 resource "descope_fga_schema" "main" {
+  project_id = descope_project.main.id
+
   schema = chomp(<<-EOT
 model AuthZ 1.0
 
