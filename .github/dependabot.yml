@@ -11,6 +11,10 @@ version: 2
 # cooldown holds back freshly-published releases for a few days so a
 # compromised/yanked version isn't pulled in the moment it lands
 # (supply-chain hardening; also satisfies the Semgrep dependabot-cooldown rule).
+#
+# Every group is `applies-to: version-updates`, which keeps security updates out
+# of the groups: each one still arrives as its own PR as soon as the advisory
+# lands, whatever the weekly schedule says.
 
 updates:
   - package-ecosystem: "pip"
@@ -29,12 +33,15 @@ updates:
         versions: [">=0.137"]
     groups:
       python-deps-patch:
+        applies-to: version-updates
         patterns: ["*"]
         update-types: ["patch"]
       python-deps-minor:
+        applies-to: version-updates
         patterns: ["*"]
         update-types: ["minor"]
       python-deps-major:
+        applies-to: version-updates
         patterns: ["*"]
         update-types: ["major"]
 
@@ -47,12 +54,15 @@ updates:
       default-days: 7
     groups:
       npm-deps-patch:
+        applies-to: version-updates
         patterns: ["*"]
         update-types: ["patch"]
       npm-deps-minor:
+        applies-to: version-updates
         patterns: ["*"]
         update-types: ["minor"]
       npm-deps-major:
+        applies-to: version-updates
         patterns: ["*"]
         update-types: ["major"]
     ignore:
@@ -73,16 +83,21 @@ updates:
       default-days: 7
     groups:
       actions-patch:
+        applies-to: version-updates
         patterns: ["*"]
         update-types: ["patch"]
       actions-minor:
+        applies-to: version-updates
         patterns: ["*"]
         update-types: ["minor"]
       actions-major:
+        applies-to: version-updates
         patterns: ["*"]
         update-types: ["major"]
 
   # Base images in the Dockerfiles are pinned by digest; this moves the pins.
+  # One group across both directories, so a week's digest moves arrive as one
+  # PR instead of one per image (#753 and #754 came in separately).
   - package-ecosystem: "docker"
     directories: ["/backend", "/frontend"]
     schedule:
@@ -90,3 +105,7 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
+    groups:
+      docker-base-images:
+        applies-to: version-updates
+        patterns: ["*"]
