@@ -81,7 +81,7 @@ terraform init
 TF_WORKSPACE=identity-stack-dev terraform apply -var-file=environments/dev.tfvars
 ```
 
-`e2e_test_email`, `descope_expired_token` and the two tenant IDs have no defaults either, so Terraform asks for them unless they are set (`infra/variables.tf`, `infra/tenants.tf`). Terraform imports the existing project and manages its session settings, permissions and roles, the FGA schema, access keys and the CI secrets (`infra/github.tf`). After applying, retrieve the integration-test credentials:
+`e2e_test_email` and `descope_expired_token` have no defaults either, so Terraform asks for them unless they are set (`infra/variables.tf`). The tenant IDs are not inputs: they are looked up by tenant name (`descope_tenant_names` in `infra/tenants.tf`). Terraform imports the existing project and manages its session settings, permissions and roles, the FGA schema, access keys and the CI secrets (`infra/github.tf`). After applying, retrieve the integration-test credentials:
 
 ```bash
 terraform output integration_test_access_key_id         # → DESCOPE_CLIENT_ID
