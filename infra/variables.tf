@@ -51,12 +51,26 @@ variable "session_token_expiration" {
   description = "Session (access) token lifetime"
   type        = string
   default     = "10 minutes"
+
+  # The format the provider accepts, and the one lookups.tf parses to compare
+  # durations in seconds.
+  validation {
+    condition     = can(regex("^[0-9]+ (second|minute|hour|day|week)s?$", var.session_token_expiration))
+    error_message = "session_token_expiration must be \"<number> <seconds|minutes|hours|days|weeks>\", e.g. \"10 minutes\"."
+  }
 }
 
 variable "refresh_token_expiration" {
   description = "Refresh token lifetime"
   type        = string
   default     = "4 weeks"
+
+  # The format the provider accepts, and the one lookups.tf parses to compare
+  # durations in seconds.
+  validation {
+    condition     = can(regex("^[0-9]+ (second|minute|hour|day|week)s?$", var.refresh_token_expiration))
+    error_message = "refresh_token_expiration must be \"<number> <seconds|minutes|hours|days|weeks>\", e.g. \"4 weeks\"."
+  }
 }
 
 variable "enable_inactivity" {
@@ -69,4 +83,22 @@ variable "inactivity_time" {
   description = "Inactivity timeout (must be >= 10 minutes)"
   type        = string
   default     = "30 minutes"
+
+  # The format the provider accepts, and the one lookups.tf parses to compare
+  # durations in seconds.
+  validation {
+    condition     = can(regex("^[0-9]+ (second|minute|hour|day|week)s?$", var.inactivity_time))
+    error_message = "inactivity_time must be \"<number> <seconds|minutes|hours|days|weeks>\", e.g. \"30 minutes\"."
+  }
+
+  validation {
+    condition = try(
+      tonumber(split(" ", var.inactivity_time)[0]) * lookup(
+        { second = 1, minute = 60, hour = 3600, day = 86400, week = 604800 },
+        trimsuffix(split(" ", var.inactivity_time)[1], "s"), 0
+      ) >= 600,
+      false
+    )
+    error_message = "inactivity_time must be at least 10 minutes (Descope's minimum)."
+  }
 }
