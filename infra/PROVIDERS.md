@@ -16,7 +16,7 @@ There are **five separate Terraform roots**, each with its own state:
 | `infra/openfga/` | openfga (`openfga/openfga` `~>0.5.1`) | none | **no** — local state, git-ignored; targets the compose OpenFGA only (no authentication) |
 
 Provider **auth is entirely out-of-band** (hand-set TFC workspace env vars, not
-codified): Descope the sensitive Terraform variable `descope_management_key` (it authenticates both the provider and the management-API lookups in `lookups.tf`); GitHub `GITHUB_TOKEN`/`GH_TOKEN`;
+codified): Descope `DESCOPE_MANAGEMENT_KEY` (read by the provider and by the management-API lookup script `scripts/descope_lookup.py`, so it never enters state); GitHub `GITHUB_TOKEN`/`GH_TOKEN`;
 Ory `ORY_WORKSPACE_API_KEY` + `ORY_WORKSPACE_ID`; Keycloak `KEYCLOAK_USER` +
 `KEYCLOAK_PASSWORD` (the compose container's bootstrap admin, a local fixture login set by
 `KC_BOOTSTRAP_ADMIN_*` in `docker-compose.yml`); Zitadel `TF_VAR_zitadel_access_token` (the
@@ -78,7 +78,7 @@ these outputs: adding them would change their HCP Terraform workspaces.
 | `DESCOPE_CLIENT_ID` | `descope_access_key.integration_tests.client_id` | resource | CI integ/e2e | ok |
 | `DESCOPE_CLIENT_SECRET` | `descope_access_key.integration_tests.cleartext` | resource | CI integ/e2e | ok (sensitive) |
 | `DESCOPE_EXPIRED_TOKEN` | `var.descope_expired_token` (sensitive, no default) | var | CI integ (negative auth tests) | ok — static fixture (an expired token stays expired); `validation` + resource `precondition` refuse a blank value. Re-mint only if the project's signing keys change |
-| `DESCOPE_MANAGEMENT_KEY` | `descope_management_key.ci_e2e.cleartext` (TF-minted, `infra/management_key.tf`) | resource | CI e2e | ok — always populated; rotate by tainting `descope_management_key.ci_e2e`. Was a `var` defaulting to `""` (the root cause of the E2E gap) until #410. Provider *auth* uses the hand-set `descope_management_key` workspace variable — separate |
+| `DESCOPE_MANAGEMENT_KEY` | `descope_management_key.ci_e2e.cleartext` (TF-minted, `infra/management_key.tf`) | resource | CI e2e | ok — always populated; rotate by tainting `descope_management_key.ci_e2e`. Was a `var` defaulting to `""` (the root cause of the E2E gap) until #410. Provider *auth* still uses the hand-set workspace env var — separate |
 | `E2E_TEST_EMAIL` | `var.e2e_test_email` (no default) | var | CI e2e | ok — `validation` refuses a blank value |
 | `E2E_TEST_TENANT_ID` | `local.descope_tenant_ids.acme`, looked up by tenant name (tenant managed outside TF) | lookup | CI e2e | ok — a `precondition` refuses to plan when the project has no tenant of that name |
 | GitHub provider token | manual TFC env var | manual | `terraform apply` | not codified |

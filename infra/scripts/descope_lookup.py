@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Plan-time lookups against the Descope management API, for data.external in lookups.tf.
+
+The official descope/descope provider has no data sources. This program reads
+what the root needs from the live project and prints it as the flat JSON object
+of strings the external data source requires:
+
+    permissions       JSON object, permission name -> server-assigned ID
+    roles             JSON object, project-level role name -> ID
+    tenants           JSON object, tenant name -> ID
+    session_settings  JSON object of the session settings lookups.tf compares
+
+Authentication comes from the environment, never from Terraform: the
+management key is DESCOPE_MANAGEMENT_KEY, the variable the descope provider
+already reads in the workspace. Terraform stores a data source's query and
+result in state, so neither carries the key. DESCOPE_BASE_URL, when set,
+overrides the API host, as it does for the provider.
+
+Any HTTP error, unexpected response body, or duplicate name exits non-zero and
+fails the plan. An empty result is never returned in place of an error, because
+an empty permission or role map would plan every live object as a create.
+
+Standard library only: it runs on the HCP Terraform runner.
+"""
+
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+# The session settings lookups.tf compares, and nothing else: the project
+# settings response also carries values that must not reach state.
+SESSION_KEYS = (
+    "rotateJwt",
+    "enableInactivity",
+    "trustedDeviceExtendOnTrustedLogin",
+    "refreshTokenResponseMethod",
+    "sessionTokenResponseMethod",
+    "refreshTokenCookiePolicy",
+    "sessionTokenCookiePolicy",
+    "refreshTokenCookieDomain",
+    "sessionTokenCookieDomain",
+    "userTemplateId",
+    "keyTemplateId",
+)
+SESSION_DURATION_KEYS = (
+    "refreshTokenExpiration",
+    "sessionTokenExpiration",
+    "stepupTokenExpiration",
+    "trustedDeviceTokenExpiration",
+    "keySessionTokenExpiration",
+    "inactivityTime",
+)
+
+
+def fail(message: str) -> None:
+    sys.stderr.write(f"descope_lookup: {message}\n")
+    sys.exit(1)
+
+
+def base_url(project_id: str) -> str:
+    """The API host, derived from the project ID the way the Descope SDKs do."""
+    override = os.environ.get("DESCOPE_BASE_URL", "").strip()  # noqa: TID251 - operator script, outside the app
+    if override:
+        if not override.startswith("https://"):
+            fail("DESCOPE_BASE_URL must be an https:// URL")
+        return override.rstrip("/")
+    if len(project_id) >= 32:
+        return f"https://api.{project_id[1:5]}.descope.com"
+    return "https://api.descope.com"
+
+
+def get(url: str, project_id: str, key: str) -> dict:
+    # base_url() only ever yields an https:// URL, so S310's file:/custom-scheme risk does not apply.
+    request = urllib.request.Request(  # noqa: S310
+        url,
+        headers={
+            "Accept": "application/json",
+            "Authorization": f"Bearer {project_id}:{key}",
+            # Descope's edge refuses urllib's default User-Agent with a 403.
+            "User-Agent": "identity-stack-infra-lookup/1",
+        },
+    )
+    path = url.split(".com", 1)[-1]
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 - https only, see above
+            body = response.read()
+    except urllib.error.HTTPError as err:
+        fail(f"GET {path} returned HTTP {err.code}; check the project ID and DESCOPE_MANAGEMENT_KEY")
+    except urllib.error.URLError as err:
+        fail(f"GET {path} failed: {err.reason}")
+    try:
+        data = json.loads(body)
+    except ValueError:
+        fail(f"GET {path} returned a body that is not JSON")
+    if not isinstance(data, dict):
+        fail(f"GET {path} returned {type(data).__name__}, not a JSON object")
+    return data
+
+
+def by_name(data: dict, field: str, path: str, keep=lambda item: True) -> dict:
+    items = data.get(field)
+    if not isinstance(items, list):
+        fail(f"GET {path} has no '{field}' list; the API response changed")
+    ids: dict = {}
+    for item in items:
+        if not isinstance(item, dict) or not keep(item):
+            continue
+        name, ident = item.get("name"), item.get("id")
+        if not isinstance(name, str) or not isinstance(ident, str) or not ident:
+            fail(f"GET {path} returned a {field[:-1]} without a name and an ID")
+        if name in ids:
+            fail(f"two {field} are named {name!r}; looking one up by name would be a guess")
+        ids[name] = ident
+    return ids
+
+
+def main() -> None:
+    query = json.load(sys.stdin)
+    project_id = str(query.get("project_id", "")).strip()
+    if not project_id:
+        fail("query.project_id is empty")
+    key = os.environ.get("DESCOPE_MANAGEMENT_KEY", "").strip()  # noqa: TID251 - operator script, outside the app
+    if not key:
+        fail("DESCOPE_MANAGEMENT_KEY is not set in the environment")
+
+    api = base_url(project_id)
+
+    def read(path: str) -> dict:
+        return get(f"{api}{path}", project_id, key)
+
+    permissions = by_name(read("/v1/mgmt/permission/all"), "permissions", "/v1/mgmt/permission/all")
+    # Project-level roles only: a tenant-scoped role can share a name with one.
+    roles = by_name(read("/v1/mgmt/role/all"), "roles", "/v1/mgmt/role/all", keep=lambda r: not r.get("tenantId"))
+    tenants = by_name(read("/v1/mgmt/tenant/all"), "tenants", "/v1/mgmt/tenant/all")
+
+    settings = read("/v1/mgmt/project/settings")
+    session = {k: settings[k] for k in SESSION_KEYS if k in settings}
+    for k in SESSION_DURATION_KEYS:
+        if k in settings and f"{k}Unit" in settings:
+            session[k] = settings[k]
+            session[f"{k}Unit"] = settings[f"{k}Unit"]
+
+    json.dump(
+        {
+            "permissions": json.dumps(permissions, sort_keys=True),
+            "roles": json.dumps(roles, sort_keys=True),
+            "tenants": json.dumps(tenants, sort_keys=True),
+            "session_settings": json.dumps(session, sort_keys=True),
+        },
+        sys.stdout,
+    )
+
+
+if __name__ == "__main__":
+    main()
