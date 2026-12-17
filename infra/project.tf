@@ -42,8 +42,9 @@ resource "descope_project" "main" {
 # ones read from the workspace state on 2026-12-05 (fork provider v1.2.2, state
 # serial 5); trusted_device_extend_on_trusted_login was not in that state and
 # is the provider default. None of them is trusted on that basis alone: the
-# descope_session_settings_match_live check (lookups.tf) compares every one of
-# them with the live project on each plan and names any that differ.
+# precondition below compares every one of them with the live project on each
+# plan, names any that differ, and refuses to plan unless the drift is
+# explicitly allowed (descope_session_settings_allow_drift, lookups.tf).
 import {
   to = descope_session_settings.main
   id = var.descope_project_id
@@ -74,6 +75,13 @@ locals {
 
 resource "descope_session_settings" "main" {
   project_id = descope_project.main.id
+
+  lifecycle {
+    precondition {
+      condition     = var.descope_session_settings_allow_drift || length(local.descope_session_drift) == 0
+      error_message = "descope_session_settings.main differs from the live project in: ${join(", ", local.descope_session_drift)}. Applying would change these live values. Set them in project.tf to the live values, or, to change them on purpose, plan with descope_session_settings_allow_drift = true."
+    }
+  }
 
   refresh_token_rotation              = local.descope_session_settings.refresh_token_rotation
   session_token_expiration            = local.descope_session_settings.session_token_expiration
