@@ -71,7 +71,7 @@ cd identity-stack
 
 ### 2. Provision the Descope project
 
-`terraform init` downloads the official [Descope provider](https://registry.terraform.io/providers/descope/descope/latest) from the registry (`descope/descope ~> 1.5`). Tenants are not managed by Terraform: the official provider has no tenant resource, so `infra/` looks the tenant IDs up by name through the Descope management API (`infra/lookups.tf`; see [`infra/PROVIDERS.md`](infra/PROVIDERS.md)). It runs with the sensitive Terraform variable `descope_management_key`.
+`terraform init` downloads the official [Descope provider](https://registry.terraform.io/providers/descope/descope/latest) from the registry (`descope/descope ~> 1.5`). Tenants are not managed by Terraform: the official provider has no tenant resource, so `infra/` looks the tenant IDs up by name through the Descope management API (`infra/lookups.tf`; see [`infra/PROVIDERS.md`](infra/PROVIDERS.md)).
 
 ```bash
 cd infra

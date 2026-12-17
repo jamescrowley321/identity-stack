@@ -122,3 +122,137 @@ import {
   to = descope_role.this[each.key]
   id = "${var.descope_project_id}/${each.value}"
 }
+
+# The fork's addresses for the same objects. Runbook step 6 takes them out of
+# the state with `terraform state rm` (the official provider cannot decode
+# them). These blocks record that they left without being destroyed, so a plan
+# never deletes a live permission or role that the imports above adopt; once
+# the addresses are gone from the state, they are no-ops.
+
+removed {
+  from = descope_permission.projects_create
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_permission.projects_read
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_permission.projects_update
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_permission.projects_delete
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_permission.members_invite
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_permission.members_remove
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_permission.members_update_role
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_permission.documents_read
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_permission.documents_write
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_permission.documents_delete
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_permission.settings_manage
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_permission.billing_manage
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_role.owner
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_role.admin
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_role.member
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_role.viewer
+
+  lifecycle {
+    destroy = false
+  }
+}

@@ -1,8 +1,8 @@
 # Live lookups against the Descope management API.
 #
 # The official descope/descope provider has no data sources (none as of
-# v1.5.0), so this root reads what it needs to know about the live project with
-# hashicorp/http instead of hard-coding it:
+# v1.5.0), so this root reads what it needs to know about the live project
+# through scripts/descope_lookup.py instead of hard-coding it:
 #
 #   - permission and role IDs, which Descope assigns and the import blocks in
 #     rbac.tf need (`<project_id>/<id>`);
@@ -12,115 +12,29 @@
 #     compares with the configured ones.
 #
 # Every lookup runs at plan time, for whichever project descope_project_id
-# names, so the same configuration serves the dev and prod workspaces. The
-# endpoints are the ones the Descope Go SDK uses: GET /v1/mgmt/permission/all,
-# /v1/mgmt/role/all, /v1/mgmt/tenant/all and /v1/mgmt/project/settings, with
-# `Authorization: Bearer <project_id>:<management_key>`.
-
-variable "descope_management_key" {
-  description = <<-EOT
-    Descope management key the operator runs this root with. Authenticates both
-    the descope provider and the management-API lookups in lookups.tf. Never
-    written anywhere: the DESCOPE_MANAGEMENT_KEY GitHub secret comes from
-    descope_management_key.ci_e2e, a separate Terraform-owned key.
-    No default: an empty key would only fail later, with a 401.
-  EOT
-  type        = string
-  sensitive   = true
-
-  validation {
-    condition     = length(trimspace(var.descope_management_key)) > 0
-    error_message = "descope_management_key must not be empty: set it as a sensitive workspace variable or TF_VAR_descope_management_key."
-  }
-}
-
-variable "descope_base_url" {
-  description = "Descope API base URL. Empty derives it from the project ID the way the Descope SDKs do (a regional host for 32-character project IDs, otherwise https://api.descope.com)."
-  type        = string
-  default     = ""
-}
-
-locals {
-  descope_api_url = (
-    var.descope_base_url != "" ? trimsuffix(var.descope_base_url, "/") :
-    length(var.descope_project_id) >= 32 ? "https://api.${substr(var.descope_project_id, 1, 4)}.descope.com" :
-    "https://api.descope.com"
-  )
-
-  descope_api_headers = {
-    Accept        = "application/json"
-    Authorization = "Bearer ${var.descope_project_id}:${var.descope_management_key}"
-  }
-}
-
-data "http" "descope_permissions" {
-  url             = "${local.descope_api_url}/v1/mgmt/permission/all"
-  request_headers = local.descope_api_headers
-
-  lifecycle {
-    postcondition {
-      condition     = self.status_code == 200
-      error_message = "Descope permission lookup returned HTTP ${self.status_code}; check descope_project_id and descope_management_key."
-    }
-  }
-}
-
-data "http" "descope_roles" {
-  url             = "${local.descope_api_url}/v1/mgmt/role/all"
-  request_headers = local.descope_api_headers
-
-  lifecycle {
-    postcondition {
-      condition     = self.status_code == 200
-      error_message = "Descope role lookup returned HTTP ${self.status_code}; check descope_project_id and descope_management_key."
-    }
-  }
-}
-
-data "http" "descope_tenants" {
-  url             = "${local.descope_api_url}/v1/mgmt/tenant/all"
-  request_headers = local.descope_api_headers
-
-  lifecycle {
-    postcondition {
-      condition     = self.status_code == 200
-      error_message = "Descope tenant lookup returned HTTP ${self.status_code}; check descope_project_id and descope_management_key."
-    }
-  }
-}
-
-data "http" "descope_session_settings" {
-  url             = "${local.descope_api_url}/v1/mgmt/project/settings"
-  request_headers = local.descope_api_headers
-
-  lifecycle {
-    postcondition {
-      condition     = self.status_code == 200
-      error_message = "Descope project settings lookup returned HTTP ${self.status_code}; check descope_project_id and descope_management_key."
-    }
+# names, so the same configuration serves the dev and prod workspaces.
+#
+# Why data.external and not hashicorp/http: Terraform stores a data source's
+# arguments and result in state. An http data source would put the management
+# key (in its request headers) and whole API responses there. The script reads
+# DESCOPE_MANAGEMENT_KEY from the environment, the variable the descope
+# provider itself reads, and returns only IDs and an allowlisted set of session
+# values. It fails the plan on an HTTP error, an unexpected body or a duplicate
+# name, rather than returning empty maps that would plan every live object as a
+# create. It needs python3 on the runner; this workspace's runs have had it
+# (the expired-token local-exec this root used to run piped curl into python3).
+data "external" "descope" {
+  program = ["python3", "${path.module}/scripts/descope_lookup.py"]
+  query = {
+    project_id = var.descope_project_id
   }
 }
 
 locals {
-  # name => server-assigned ID. A duplicate name fails the plan with
-  # "Duplicate object key" rather than picking one of the two.
-  descope_live_permission_ids = {
-    for p in try(jsondecode(data.http.descope_permissions.response_body).permissions, []) :
-    p.name => p.id if try(p.id, "") != ""
-  }
-
-  # Project-level roles only: a tenant-scoped role can share a name with one.
-  descope_live_role_ids = {
-    for r in try(jsondecode(data.http.descope_roles.response_body).roles, []) :
-    r.name => r.id if try(r.id, "") != "" && try(r.tenantId, "") == ""
-  }
-
-  descope_live_tenant_ids = {
-    for t in try(jsondecode(data.http.descope_tenants.response_body).tenants, []) :
-    t.name => t.id
-  }
-
-  descope_live_session_settings = try(jsondecode(data.http.descope_session_settings.response_body), {})
+  descope_live_permission_ids   = jsondecode(data.external.descope.result.permissions)
+  descope_live_role_ids         = jsondecode(data.external.descope.result.roles)
+  descope_live_tenant_ids       = jsondecode(data.external.descope.result.tenants)
+  descope_live_session_settings = jsondecode(data.external.descope.result.session_settings)
 }
 
 # Session settings: configured versus live.
