@@ -32,7 +32,19 @@ data "external" "descope" {
     project_id = var.descope_project_id
     # Only these tenants are returned, and only a duplicate among them fails.
     tenant_names = jsonencode(values(var.descope_tenant_names))
+    new_project  = tostring(var.descope_new_project)
   }
+}
+
+variable "descope_new_project" {
+  description = <<-EOT
+    Set to true only for the first plan against a Descope project that has no
+    permissions or roles yet. Otherwise an empty permission or role lookup
+    fails the plan, because reading it as empty would plan creates over a live
+    project's objects if the API answered wrongly.
+  EOT
+  type        = bool
+  default     = false
 }
 
 locals {

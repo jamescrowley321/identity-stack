@@ -48,6 +48,7 @@ SESSION_KEYS = (
     "userTemplateId",
     "keyTemplateId",
 )
+NEW_PROJECT_HINT = "If this project really has none yet, plan with descope_new_project = true."
 SESSION_DURATION_KEYS = (
     "refreshTokenExpiration",
     "sessionTokenExpiration",
@@ -115,25 +116,30 @@ def get(url: str, project_id: str, key: str) -> dict:
     return data
 
 
-def listed(data: dict, field: str, path: str) -> list:
-    """The response's list, with the JSON gateway's omission of empty fields allowed for.
+def listed(data: dict, field: str, path: str, empty_ok: bool) -> list:
+    """The response's list.
 
-    An empty body ({}) is an empty list: the gateway leaves an empty list out,
-    which the provider also reads as empty. A body with other fields but not
-    this one, or this one not a list, looks like a renamed field and fails,
-    because an empty permission or role map would plan every live object as a
-    create.
+    The JSON gateway leaves an empty list out, so an empty project can answer
+    {}. Whether that reads as an empty list is the caller's decision
+    (empty_ok): for permissions and roles it would plan every live object as a
+    create if the response were wrong, so it is allowed only when the operator
+    says the project is new. A body with other fields but not this one, or this
+    one not a list, looks like a renamed field and always fails.
     """
     if not data:
-        return []
+        if empty_ok:
+            return []
+        fail(f"GET {path} returned no '{field}'. {NEW_PROJECT_HINT}")
     items = data.get(field)
     if not isinstance(items, list):
         fail(f"GET {path} has no '{field}' list; the API response changed")
     return items
 
 
-def by_name(data: dict, field: str, path: str, keep=lambda item: True) -> dict:
-    items = listed(data, field, path)
+def by_name(data: dict, field: str, path: str, empty_ok: bool, keep=lambda item: True) -> dict:
+    items = listed(data, field, path, empty_ok)
+    if not items and not empty_ok:
+        fail(f"GET {path} returned an empty '{field}' list. {NEW_PROJECT_HINT}")
     ids: dict = {}
     for item in items:
         if not isinstance(item, dict) or not keep(item):
@@ -158,7 +164,7 @@ def tenant_ids(data: dict, path: str, wanted: set) -> dict:
     lookups.tf treats it as ambiguous, which only matters before the access key
     is first bound.
     """
-    items = listed(data, "tenants", path)
+    items = listed(data, "tenants", path, empty_ok=True)
     ids: dict = {name: [] for name in sorted(wanted)}
     for item in items:
         if not isinstance(item, dict) or not isinstance(item.get("name"), str) or item["name"] not in wanted:
@@ -184,9 +190,21 @@ def main() -> None:
     def read(path: str) -> dict:
         return get(f"{api}{path}", project_id, key)
 
-    permissions = by_name(read("/v1/mgmt/permission/all"), "permissions", "/v1/mgmt/permission/all")
+    # Empty permissions or roles are accepted only for a project the operator
+    # declares new (descope_new_project): otherwise an empty answer fails
+    # rather than planning creates over live objects.
+    new_project = query.get("new_project") == "true"
+    permissions = by_name(
+        read("/v1/mgmt/permission/all"), "permissions", "/v1/mgmt/permission/all", empty_ok=new_project
+    )
     # Project-level roles only: a tenant-scoped role can share a name with one.
-    roles = by_name(read("/v1/mgmt/role/all"), "roles", "/v1/mgmt/role/all", keep=lambda r: not r.get("tenantId"))
+    roles = by_name(
+        read("/v1/mgmt/role/all"),
+        "roles",
+        "/v1/mgmt/role/all",
+        empty_ok=new_project,
+        keep=lambda r: not r.get("tenantId"),
+    )
     try:
         names = json.loads(query.get("tenant_names", "[]"))
     except ValueError:
