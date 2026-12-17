@@ -20,8 +20,10 @@
 # DESCOPE_MANAGEMENT_KEY from the environment, the variable the descope
 # provider itself reads, and returns only IDs and an allowlisted set of session
 # values. It fails the plan on an HTTP error, an unexpected body or a duplicate
-# name, rather than returning empty maps that would plan every live object as a
-# create. It needs python3 on the runner; this workspace's runs have had it
+# permission or role name, rather than returning empty maps that would plan
+# every live object as a create. Tenants are only looked up for the names in
+# descope_tenant_names; tenants.tf decides what a missing or duplicate name
+# means. It needs python3 on the runner; this workspace's runs have had it
 # (the expired-token local-exec this root used to run piped curl into python3).
 data "external" "descope" {
   program = ["python3", "${path.module}/scripts/descope_lookup.py"]

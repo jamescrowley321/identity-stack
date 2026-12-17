@@ -147,7 +147,7 @@ def tenant_ids(data: dict, path: str, wanted: set) -> dict:
         fail(f"GET {path} has no 'tenants' list; the API response changed")
     ids: dict = {name: [] for name in sorted(wanted)}
     for item in items:
-        if not isinstance(item, dict) or item.get("name") not in wanted:
+        if not isinstance(item, dict) or not isinstance(item.get("name"), str) or item["name"] not in wanted:
             continue
         ident = item.get("id")
         if not isinstance(ident, str) or not ident:
