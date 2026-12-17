@@ -5,8 +5,8 @@
 # added one, descope/terraform-provider-descope#344 and #487, were both closed
 # unmerged, on 2026-12-02 and 2026-11-26). The
 # two tenants this root used to create, Acme Corp and Globex Inc, stay in
-# Descope untouched; this root now takes their IDs as inputs. Change a tenant in
-# the Descope console or through the management API.
+# Descope untouched; this root now looks their IDs up by name (lookups.tf).
+# Change a tenant in the Descope console or through the management API.
 #
 # These removed blocks record that the tenants left Terraform without being
 # destroyed. They do not do the removal on their own: the official provider
@@ -31,22 +31,24 @@ removed {
   }
 }
 
-variable "descope_tenant_acme_id" {
-  description = "ID of the Acme Corp tenant in the Descope project. Scopes the acme_api access key and is written to the E2E_TEST_TENANT_ID GitHub Actions secret. Not a secret."
-  type        = string
-
-  validation {
-    condition     = can(regex("^T[A-Za-z0-9]+$", var.descope_tenant_acme_id))
-    error_message = "descope_tenant_acme_id must be a Descope tenant ID (starts with T); refusing to write an empty or malformed E2E_TEST_TENANT_ID secret."
+# Tenant IDs are looked up by tenant name in the live project, never written
+# down: Descope assigns them, and they differ per project.
+variable "descope_tenant_names" {
+  description = "Names of the tenants this root scopes keys and secrets to, as they are named in the Descope project. Their IDs are looked up by these names."
+  type = object({
+    acme   = string
+    globex = string
+  })
+  default = {
+    acme   = "Acme Corp"
+    globex = "Globex Inc"
   }
 }
 
-variable "descope_tenant_globex_id" {
-  description = "ID of the Globex Inc tenant in the Descope project. Only published as an output. Not a secret."
-  type        = string
-
-  validation {
-    condition     = can(regex("^T[A-Za-z0-9]+$", var.descope_tenant_globex_id))
-    error_message = "descope_tenant_globex_id must be a Descope tenant ID (starts with T)."
+locals {
+  # null when the project has no tenant of that name; the preconditions on the
+  # resources that use an ID refuse to plan with a null one.
+  descope_tenant_ids = {
+    for k, name in var.descope_tenant_names : k => lookup(local.descope_live_tenant_ids, name, null)
   }
 }

@@ -20,11 +20,21 @@ output "integration_test_access_key_cleartext" {
 }
 
 output "tenant_acme_id" {
-  description = "Tenant ID for Acme Corp"
-  value       = var.descope_tenant_acme_id
+  description = "Tenant ID for Acme Corp, looked up by name in the live project (null if the project has no such tenant)"
+  value       = local.descope_tenant_ids.acme
 }
 
 output "tenant_globex_id" {
-  description = "Tenant ID for Globex Inc"
-  value       = var.descope_tenant_globex_id
+  description = "Tenant ID for Globex Inc, looked up by name in the live project (null if the project has no such tenant)"
+  value       = local.descope_tenant_ids.globex
+}
+
+output "descope_permission_ids" {
+  description = "Server-assigned ID of each managed permission, by name"
+  value       = { for name, p in descope_permission.this : name => p.id }
+}
+
+output "descope_role_ids" {
+  description = "Server-assigned ID of each managed role, by name"
+  value       = { for name, r in descope_role.this : name => r.id }
 }

@@ -80,5 +80,12 @@ resource "github_actions_secret" "e2e_test_email" {
 resource "github_actions_secret" "e2e_test_tenant_id" {
   repository      = var.github_repository
   secret_name     = "E2E_TEST_TENANT_ID"
-  plaintext_value = var.descope_tenant_acme_id
+  plaintext_value = local.descope_tenant_ids.acme
+
+  lifecycle {
+    precondition {
+      condition     = local.descope_tenant_ids.acme != null
+      error_message = "Refusing to write an empty E2E_TEST_TENANT_ID: the Descope project has no tenant named \"${var.descope_tenant_names.acme}\"."
+    }
+  }
 }
