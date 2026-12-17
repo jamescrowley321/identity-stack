@@ -12,4 +12,6 @@ inactivity_time          = "30 minutes"
 # "Acme Corp" and "Globex Inc".
 
 # The first plan against a prod project with no permissions or roles yet needs
-# descope_new_project = true (lookups.tf); unset it once they exist.
+# descope_new_project = true (lookups.tf). It also waives the session-settings
+# drift check, since a new project's defaults are what project.tf changes.
+# Unset it once the first apply has run.

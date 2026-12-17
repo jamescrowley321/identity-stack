@@ -83,8 +83,11 @@ resource "descope_session_settings" "main" {
   project_id = descope_project.main.id
 
   lifecycle {
+    # A new project's live settings are the provider defaults, which this
+    # configuration changes on purpose, so descope_new_project waives the
+    # check as well.
     precondition {
-      condition     = var.descope_session_settings_allow_drift || length(local.descope_session_drift) == 0
+      condition     = var.descope_session_settings_allow_drift || var.descope_new_project || length(local.descope_session_drift) == 0
       error_message = "descope_session_settings.main differs from the live project in: ${join(", ", local.descope_session_drift)}. Applying would change these live values. Set them in project.tf to the live values, or, to change them on purpose, plan with descope_session_settings_allow_drift = true."
     }
   }

@@ -42,6 +42,8 @@ variable "descope_new_project" {
     permissions or roles yet. Otherwise an empty permission or role lookup
     fails the plan, because reading it as empty would plan creates over a live
     project's objects if the API answered wrongly.
+    It also waives the session-settings drift precondition (project.tf), as a
+    new project's default settings are what this configuration changes.
   EOT
   type        = bool
   default     = false
