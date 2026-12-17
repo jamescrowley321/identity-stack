@@ -54,9 +54,15 @@ variable "descope_tenant_names" {
 }
 
 locals {
-  # null when the project has no tenant of that name; the preconditions on the
-  # resources that use an ID refuse to plan with a null one.
+  # How many live tenants carry each name: 0 (missing), 1, or more (ambiguous).
+  descope_tenant_id_candidates = {
+    for k, name in var.descope_tenant_names : k => lookup(local.descope_live_tenant_ids, name, [])
+  }
+
+  # The ID when exactly one tenant has the name, otherwise null. A null only
+  # blocks creating the acme_api key (github.tf names the reason); once the key
+  # is bound, the binding is pinned and the name is only cross-checked.
   descope_tenant_ids = {
-    for k, name in var.descope_tenant_names : k => lookup(local.descope_live_tenant_ids, name, null)
+    for k, ids in local.descope_tenant_id_candidates : k => length(ids) == 1 ? ids[0] : null
   }
 }
