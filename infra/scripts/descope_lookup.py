@@ -23,11 +23,13 @@ an empty permission or role map would plan every live object as a create.
 Standard library only: it runs on the HCP Terraform runner.
 """
 
+import http.client
 import json
 import os
 import sys
 import urllib.error
 import urllib.request
+from typing import NoReturn
 
 # The session settings lookups.tf compares, and nothing else: the project
 # settings response also carries values that must not reach state.
@@ -54,7 +56,7 @@ SESSION_DURATION_KEYS = (
 )
 
 
-def fail(message: str) -> None:
+def fail(message: str) -> NoReturn:
     sys.stderr.write(f"descope_lookup: {message}\n")
     sys.exit(1)
 
@@ -71,6 +73,16 @@ def base_url(project_id: str) -> str:
     return "https://api.descope.com"
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects: urllib would copy the Authorization header to the new host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"refusing redirect to {newurl}", headers, fp)
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def get(url: str, project_id: str, key: str) -> dict:
     # base_url() only ever yields an https:// URL, so S310's file:/custom-scheme risk does not apply.
     request = urllib.request.Request(  # noqa: S310
@@ -84,12 +96,14 @@ def get(url: str, project_id: str, key: str) -> dict:
     )
     path = url.split(".com", 1)[-1]
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 - https only, see above
+        with _OPENER.open(request, timeout=30) as response:
             body = response.read()
     except urllib.error.HTTPError as err:
         fail(f"GET {path} returned HTTP {err.code}; check the project ID and DESCOPE_MANAGEMENT_KEY")
     except urllib.error.URLError as err:
         fail(f"GET {path} failed: {err.reason}")
+    except (OSError, http.client.HTTPException) as err:
+        fail(f"GET {path} failed: {err}")
     try:
         data = json.loads(body)
     except ValueError:
