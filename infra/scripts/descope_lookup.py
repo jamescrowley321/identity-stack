@@ -196,15 +196,20 @@ def main() -> None:
             if settings.get(f"{k}Unit") is not None:
                 session[f"{k}Unit"] = settings[f"{k}Unit"]
 
-    # Whether the project already has an FGA schema to adopt. Only a response
-    # that explicitly carries an empty 'dsl' counts as absent; anything else
-    # it cannot read fails, because creating the resource over a live schema
-    # would overwrite it.
+    # Whether the project already has an FGA schema to adopt. The API's JSON
+    # gateway leaves empty fields out, so a project without a schema may answer
+    # {} or {"version": ...}: no 'dsl' and no 'schema' counts as absent. A
+    # 'schema' without a readable 'dsl', or a 'dsl' that is not a string, fails
+    # the plan, because creating the resource over a live schema would
+    # overwrite it.
     fga = read("/v1/mgmt/fga/schema")
     dsl = fga.get("dsl")
-    if not isinstance(dsl, str):
-        fail("GET /v1/mgmt/fga/schema has no 'dsl' string; the API response changed")
-    fga_present = bool(dsl.strip())
+    if dsl is None and not fga.get("schema"):
+        fga_present = False
+    elif isinstance(dsl, str):
+        fga_present = bool(dsl.strip())
+    else:
+        fail("GET /v1/mgmt/fga/schema has a schema but no 'dsl' string; the API response changed")
 
     json.dump(
         {
