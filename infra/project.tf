@@ -12,6 +12,12 @@ variable "descope_project_id" {
     condition     = length(trimspace(var.descope_project_id)) > 0
     error_message = "descope_project_id must not be empty — set it via TF_VAR_descope_project_id or a workspace variable."
   }
+
+  # It becomes part of the API host name in the lookup (scripts/descope_lookup.py).
+  validation {
+    condition     = can(regex("^P[A-Za-z0-9]+$", var.descope_project_id))
+    error_message = "descope_project_id must be a Descope project ID: 'P' followed by letters and digits."
+  }
 }
 
 import {

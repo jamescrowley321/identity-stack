@@ -188,3 +188,13 @@ def test_redirects_are_refused_so_the_key_cannot_follow_them(lookup):
     request = urllib.request.Request("https://api.descope.com/x", headers={"Authorization": "Bearer p:k"})
     with pytest.raises(urllib.error.HTTPError, match="refusing redirect"):
         lookup._NoRedirect().redirect_request(request, None, 302, "Found", {}, "http://elsewhere.test/x")
+
+
+def test_roles_that_are_all_tenant_scoped_count_as_none(lookup, monkeypatch, capsys):
+    roles = {"roles": [{"id": "RT", "name": "admin", "tenantId": "T9"}]}
+    assert "descope_new_project = true" in run(lookup, monkeypatch, capsys, {"/v1/mgmt/role/all": roles})
+
+
+@pytest.mark.parametrize("project_id", ["", "Px/#a" + "b" * 28, "P2ab.evil", "notP"])
+def test_project_id_must_look_like_one(lookup, monkeypatch, capsys, project_id):
+    assert "Descope project ID" in run(lookup, monkeypatch, capsys, query={"project_id": project_id})
