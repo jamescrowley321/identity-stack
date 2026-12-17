@@ -7,6 +7,20 @@ resource "descope_access_key" "integration_tests" {
   description = "Access key used by CI integration tests for client credentials flow"
 }
 
+# The tenant the Acme key is first bound to, recorded once. Its input is the
+# name lookup, and ignore_changes keeps the first value, so later renames or
+# look-alike tenants never change it. The key's precondition checks this
+# recorded value rather than the live lookup: an unbound or ambiguous first
+# bind is refused even by `terraform apply -target=descope_access_key.acme_api`,
+# and a tenant renamed after the bind does not block plans.
+resource "terraform_data" "descope_acme_first_bind" {
+  input = local.descope_tenant_ids.acme
+
+  lifecycle {
+    ignore_changes = [input]
+  }
+}
+
 # Example: tenant-scoped access key with viewer role
 resource "descope_access_key" "acme_api" {
   project_id  = descope_project.main.id
@@ -14,15 +28,10 @@ resource "descope_access_key" "acme_api" {
   description = "Programmatic access for Acme Corp integrations"
 
   tenants = [{
-    # A missing tenant becomes a marker the E2E_TEST_TENANT_ID precondition
-    # (github.tf) refuses with an explicit message, instead of the provider's
-    # generic "required attribute" error on null. It only matters when the key
-    # is created: after that, ignore_changes keeps the live binding.
-    tenant_id = coalesce(
-      local.descope_tenant_ids.acme,
-      length(local.descope_tenant_id_candidates.acme) > 1 ? "ambiguous-tenant" : "missing-tenant",
-    )
-    roles = [descope_role.this["viewer"].name]
+    # Only used when the key is created: after that, ignore_changes keeps the
+    # live binding. The precondition below refuses a null first bind.
+    tenant_id = terraform_data.descope_acme_first_bind.output
+    roles     = [descope_role.this["viewer"].name]
   }]
 
   lifecycle {
@@ -34,8 +43,16 @@ resource "descope_access_key" "acme_api" {
     # key's roles in the tenant drift from the configured ones. To rebind on
     # purpose, replace this resource.
     ignore_changes = [tenants]
-  }
 
+    precondition {
+      condition = terraform_data.descope_acme_first_bind.output != null
+      error_message = (
+        length(local.descope_tenant_id_candidates.acme) > 1
+        ? "Cannot bind descope_access_key.acme_api: ${length(local.descope_tenant_id_candidates.acme)} tenants are named \"${var.descope_tenant_names.acme}\". Rename the extra ones in Descope."
+        : "Cannot bind descope_access_key.acme_api: the Descope project has no tenant named \"${var.descope_tenant_names.acme}\". Create it, or set descope_tenant_names.acme to the tenant's name."
+      )
+    }
+  }
 }
 
 # The tenant the Acme key is actually bound to: the pinned binding, which is

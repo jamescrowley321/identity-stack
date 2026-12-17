@@ -85,7 +85,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_NoRedirect)
 
 
-def get(url: str, project_id: str, key: str, missing_ok: bool = False) -> dict:
+def get(url: str, project_id: str, key: str) -> dict:
     # base_url() only ever yields an https:// URL, so S310's file:/custom-scheme risk does not apply.
     request = urllib.request.Request(  # noqa: S310
         url,
@@ -101,8 +101,6 @@ def get(url: str, project_id: str, key: str, missing_ok: bool = False) -> dict:
         with _OPENER.open(request, timeout=30) as response:
             body = response.read()
     except urllib.error.HTTPError as err:
-        if missing_ok and err.code == 404:
-            return {}
         fail(f"GET {path} returned HTTP {err.code}; check the project ID and DESCOPE_MANAGEMENT_KEY")
     except urllib.error.URLError as err:
         fail(f"GET {path} failed: {err.reason}")
@@ -170,8 +168,8 @@ def main() -> None:
 
     api = base_url(project_id)
 
-    def read(path: str, missing_ok: bool = False) -> dict:
-        return get(f"{api}{path}", project_id, key, missing_ok)
+    def read(path: str) -> dict:
+        return get(f"{api}{path}", project_id, key)
 
     permissions = by_name(read("/v1/mgmt/permission/all"), "permissions", "/v1/mgmt/permission/all")
     # Project-level roles only: a tenant-scoped role can share a name with one.
@@ -196,14 +194,15 @@ def main() -> None:
             if settings.get(f"{k}Unit") is not None:
                 session[f"{k}Unit"] = settings[f"{k}Unit"]
 
-    # Whether the project already has an FGA schema to adopt. Only an empty
-    # or missing one counts as absent: creating the resource over a live
-    # schema would overwrite it.
-    fga = read("/v1/mgmt/fga/schema", missing_ok=True)
+    # Whether the project already has an FGA schema to adopt. Only a response
+    # that explicitly carries an empty 'dsl' counts as absent; anything else
+    # it cannot read fails, because creating the resource over a live schema
+    # would overwrite it.
+    fga = read("/v1/mgmt/fga/schema")
     dsl = fga.get("dsl")
-    if dsl is not None and not isinstance(dsl, str):
-        fail("GET /v1/mgmt/fga/schema returned a non-string 'dsl'")
-    fga_present = bool(dsl and dsl.strip())
+    if not isinstance(dsl, str):
+        fail("GET /v1/mgmt/fga/schema has no 'dsl' string; the API response changed")
+    fga_present = bool(dsl.strip())
 
     json.dump(
         {
