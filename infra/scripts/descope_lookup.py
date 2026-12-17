@@ -7,7 +7,7 @@ of strings the external data source requires:
 
     permissions       JSON object, permission name -> server-assigned ID
     roles             JSON object, project-level role name -> ID
-    tenants           JSON object, tenant name -> ID
+    tenants           JSON object, wanted tenant name -> list of IDs
     session_settings  JSON object of the session settings lookups.tf compares
 
 Authentication comes from the environment, never from Terraform: the
@@ -16,9 +16,10 @@ already reads in the workspace. Terraform stores a data source's query and
 result in state, so neither carries the key. DESCOPE_BASE_URL, when set,
 overrides the API host, as it does for the provider.
 
-Any HTTP error, unexpected response body, or duplicate name exits non-zero and
-fails the plan. An empty result is never returned in place of an error, because
-an empty permission or role map would plan every live object as a create.
+Any HTTP error, unexpected response body, or duplicate permission or role name
+exits non-zero and fails the plan. An empty result is never returned in place
+of an error, because an empty permission or role map would plan every live
+object as a create.
 
 Standard library only: it runs on the HCP Terraform runner.
 """
@@ -113,7 +114,7 @@ def get(url: str, project_id: str, key: str) -> dict:
     return data
 
 
-def by_name(data: dict, field: str, path: str, keep=lambda item: True, only=None) -> dict:
+def by_name(data: dict, field: str, path: str, keep=lambda item: True) -> dict:
     items = data.get(field)
     if not isinstance(items, list):
         fail(f"GET {path} has no '{field}' list; the API response changed")
@@ -124,13 +125,34 @@ def by_name(data: dict, field: str, path: str, keep=lambda item: True, only=None
         name, ident = item.get("name"), item.get("id")
         if not isinstance(name, str):
             fail(f"GET {path} returned a {field[:-1]} without a name")
-        if only is not None and name not in only:
-            continue
         if not isinstance(ident, str) or not ident:
             fail(f"GET {path} returned {field[:-1]} {name!r} without an ID")
         if name in ids:
             fail(f"two {field} are named {name!r}; looking one up by name would be a guess")
         ids[name] = ident
+    return ids
+
+
+def tenant_ids(data: dict, path: str, wanted: set) -> dict:
+    """Name -> list of IDs, for the wanted names only.
+
+    Tenants are created outside Terraform, so the rest of the list is none of
+    this root's business: a malformed or duplicate tenant elsewhere is skipped.
+    A duplicate among the wanted names is returned as two IDs, not a failure;
+    lookups.tf treats it as ambiguous, which only matters before the access key
+    is first bound.
+    """
+    items = data.get("tenants")
+    if not isinstance(items, list):
+        fail(f"GET {path} has no 'tenants' list; the API response changed")
+    ids: dict = {name: [] for name in sorted(wanted)}
+    for item in items:
+        if not isinstance(item, dict) or item.get("name") not in wanted:
+            continue
+        ident = item.get("id")
+        if not isinstance(ident, str) or not ident:
+            fail(f"GET {path} returned tenant {item['name']!r} without an ID")
+        ids[item["name"]].append(ident)
     return ids
 
 
@@ -151,8 +173,6 @@ def main() -> None:
     permissions = by_name(read("/v1/mgmt/permission/all"), "permissions", "/v1/mgmt/permission/all")
     # Project-level roles only: a tenant-scoped role can share a name with one.
     roles = by_name(read("/v1/mgmt/role/all"), "roles", "/v1/mgmt/role/all", keep=lambda r: not r.get("tenantId"))
-    # Only the tenants the root uses: a duplicate name elsewhere in the project
-    # is none of its business.
     try:
         names = json.loads(query.get("tenant_names", "[]"))
     except ValueError:
@@ -160,7 +180,7 @@ def main() -> None:
     if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
         fail("query.tenant_names must be a JSON list of strings")
     wanted = set(names)
-    tenants = by_name(read("/v1/mgmt/tenant/all"), "tenants", "/v1/mgmt/tenant/all", only=wanted)
+    tenants = tenant_ids(read("/v1/mgmt/tenant/all"), "/v1/mgmt/tenant/all", wanted)
 
     settings = read("/v1/mgmt/project/settings")
     # A JSON null counts as absent, as the provider treats it.
