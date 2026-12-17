@@ -18,6 +18,15 @@ resource "terraform_data" "descope_acme_first_bind" {
 
   lifecycle {
     ignore_changes = [input]
+
+    # Never record a null: a run that creates this record before the tenant
+    # resolves (say `apply -target` on it) fails here instead of storing null
+    # for good. Once recorded, self.output is the stored value, so a tenant
+    # renamed later does not trip it.
+    postcondition {
+      condition     = self.output != null
+      error_message = "Not recording the Acme tenant binding: ${length(local.descope_tenant_id_candidates.acme)} tenants are named \"${var.descope_tenant_names.acme}\" (exactly 1 is needed). Create or rename the tenant in Descope, or set descope_tenant_names.acme."
+    }
   }
 }
 
@@ -41,7 +50,10 @@ resource "descope_access_key" "acme_api" {
     # caught by the E2E_TEST_TENANT_ID preconditions (github.tf) instead of
     # being silently rewritten. Those preconditions also fail the plan when the
     # key's roles in the tenant drift from the configured ones. To rebind on
-    # purpose, replace this resource.
+    # purpose, replace both terraform_data.descope_acme_first_bind and this
+    # resource (`terraform apply -replace=terraform_data.descope_acme_first_bind
+    # -replace=descope_access_key.acme_api`); replacing the key alone binds it
+    # to the recorded tenant again.
     ignore_changes = [tenants]
 
     precondition {
@@ -70,6 +82,6 @@ locals {
 check "descope_acme_tenant_binding" {
   assert {
     condition     = local.descope_tenant_ids.acme == local.descope_acme_bound_tenant_id
-    error_message = "The tenant named \"${var.descope_tenant_names.acme}\" (${coalesce(local.descope_tenant_ids.acme, "${length(local.descope_tenant_id_candidates.acme)} tenants with that name")}) is not the one descope_access_key.acme_api is bound to (${coalesce(local.descope_acme_bound_tenant_id, "none")}). The binding is pinned and was not changed. If the tenant was renamed or another one took its name, fix it in Descope; to rebind on purpose, replace descope_access_key.acme_api."
+    error_message = "The tenant named \"${var.descope_tenant_names.acme}\" (${coalesce(local.descope_tenant_ids.acme, "${length(local.descope_tenant_id_candidates.acme)} tenants with that name")}) is not the one descope_access_key.acme_api is bound to (${coalesce(local.descope_acme_bound_tenant_id, "none")}). The binding is pinned and was not changed. If the tenant was renamed or another one took its name, fix it in Descope; to rebind on purpose, replace both terraform_data.descope_acme_first_bind and descope_access_key.acme_api (terraform apply -replace=... -replace=...)."
   }
 }

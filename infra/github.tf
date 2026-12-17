@@ -87,14 +87,14 @@ resource "github_actions_secret" "e2e_test_tenant_id" {
   lifecycle {
     precondition {
       condition     = local.descope_acme_bound_tenant_id != null && length(local.descope_acme_bound_tenants) == 1
-      error_message = "Refusing to write E2E_TEST_TENANT_ID: descope_access_key.acme_api has ${length(local.descope_acme_bound_tenants)} tenants in Descope, not 1. Restore its tenant there, or replace descope_access_key.acme_api."
+      error_message = "Refusing to write E2E_TEST_TENANT_ID: descope_access_key.acme_api has ${length(local.descope_acme_bound_tenants)} tenants in Descope, not 1. Restore its tenant there, or replace both terraform_data.descope_acme_first_bind and descope_access_key.acme_api (terraform apply -replace=... -replace=...)."
     }
 
     # Role drift on the pinned binding blocks the plan rather than being
     # reverted quietly or ignored.
     precondition {
       condition     = length(local.descope_acme_bound_tenants) != 1 || local.descope_acme_bound_roles == local.descope_acme_expected_roles
-      error_message = "descope_access_key.acme_api's roles in its tenant are [${join(", ", sort(tolist(local.descope_acme_bound_roles)))}], not [${join(", ", sort(tolist(local.descope_acme_expected_roles)))}]. Restore them in Descope, or replace descope_access_key.acme_api."
+      error_message = "descope_access_key.acme_api's roles in its tenant are [${join(", ", sort(tolist(local.descope_acme_bound_roles)))}], not [${join(", ", sort(tolist(local.descope_acme_expected_roles)))}]. Restore them in Descope, or replace both terraform_data.descope_acme_first_bind and descope_access_key.acme_api (terraform apply -replace=... -replace=...)."
     }
   }
 

@@ -8,8 +8,9 @@
 #     rbac.tf need (`<project_id>/<id>`);
 #   - tenant IDs, looked up by tenant name, because the official provider has
 #     no tenant resource (see tenants.tf);
-#   - the live session settings, which the check at the bottom of this file
-#     compares with the configured ones.
+#   - the live session settings, which the precondition on
+#     descope_session_settings.main (project.tf) compares with the configured
+#     ones.
 #
 # Every lookup runs at plan time, for whichever project descope_project_id
 # names, so the same configuration serves the dev and prod workspaces.
