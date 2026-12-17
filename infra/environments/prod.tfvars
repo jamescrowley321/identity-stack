@@ -10,3 +10,6 @@ inactivity_time          = "30 minutes"
 # tenants yet: create them in Descope. Their IDs are looked up by name; set
 # descope_tenant_names only if the prod tenants are named differently from
 # "Acme Corp" and "Globex Inc".
+
+# The first plan against a prod project with no permissions or roles yet needs
+# descope_new_project = true (lookups.tf); unset it once they exist.
