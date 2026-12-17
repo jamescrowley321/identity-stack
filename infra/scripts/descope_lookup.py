@@ -115,10 +115,25 @@ def get(url: str, project_id: str, key: str) -> dict:
     return data
 
 
-def by_name(data: dict, field: str, path: str, keep=lambda item: True) -> dict:
+def listed(data: dict, field: str, path: str) -> list:
+    """The response's list, with the JSON gateway's omission of empty fields allowed for.
+
+    An empty body ({}) is an empty list: the gateway leaves an empty list out,
+    which the provider also reads as empty. A body with other fields but not
+    this one, or this one not a list, looks like a renamed field and fails,
+    because an empty permission or role map would plan every live object as a
+    create.
+    """
+    if not data:
+        return []
     items = data.get(field)
     if not isinstance(items, list):
         fail(f"GET {path} has no '{field}' list; the API response changed")
+    return items
+
+
+def by_name(data: dict, field: str, path: str, keep=lambda item: True) -> dict:
+    items = listed(data, field, path)
     ids: dict = {}
     for item in items:
         if not isinstance(item, dict) or not keep(item):
@@ -143,11 +158,7 @@ def tenant_ids(data: dict, path: str, wanted: set) -> dict:
     lookups.tf treats it as ambiguous, which only matters before the access key
     is first bound.
     """
-    # An absent list is an empty project, not a changed API: unlike permissions
-    # and roles, no tenants only means nothing can be bound yet.
-    items = data.get("tenants", [])
-    if not isinstance(items, list):
-        fail(f"GET {path} has no 'tenants' list; the API response changed")
+    items = listed(data, "tenants", path)
     ids: dict = {name: [] for name in sorted(wanted)}
     for item in items:
         if not isinstance(item, dict) or not isinstance(item.get("name"), str) or item["name"] not in wanted:
@@ -188,28 +199,29 @@ def main() -> None:
     settings = read("/v1/mgmt/project/settings")
     # A JSON null counts as absent, as the provider treats it.
     session = {k: settings[k] for k in SESSION_KEYS if settings.get(k) is not None}
-    # A duration value without its unit is passed on without one, so that
-    # lookups.tf reports it as unparseable rather than assuming the default.
+    # A duration counts only with both its value and its unit: the provider's
+    # own reader treats a missing or empty unit as "never set" and uses its
+    # default, so lookups.tf does the same rather than reporting drift the
+    # provider would not see.
     for k in SESSION_DURATION_KEYS:
-        if settings.get(k) is not None:
+        if settings.get(k) is not None and settings.get(f"{k}Unit"):
             session[k] = settings[k]
-            if settings.get(f"{k}Unit") is not None:
-                session[f"{k}Unit"] = settings[f"{k}Unit"]
+            session[f"{k}Unit"] = settings[f"{k}Unit"]
 
     # Whether the project already has an FGA schema to adopt. The API's JSON
     # gateway leaves empty fields out, so a project without a schema may answer
-    # {} or {"version": ...}: no 'dsl' and no 'schema' counts as absent. A
-    # 'schema' without a readable 'dsl', or a 'dsl' that is not a string, fails
-    # the plan, because creating the resource over a live schema would
-    # overwrite it.
+    # {} or {"version": ...}: an empty 'dsl' (or none) with no 'schema' counts
+    # as absent. A 'schema' without a non-empty 'dsl', or a 'dsl' that is not a
+    # string, fails the plan, because creating the resource over a live schema
+    # would overwrite it.
     fga = read("/v1/mgmt/fga/schema")
     dsl = fga.get("dsl")
-    if dsl is None and not fga.get("schema"):
-        fga_present = False
-    elif isinstance(dsl, str):
-        fga_present = bool(dsl.strip())
-    else:
-        fail("GET /v1/mgmt/fga/schema has a schema but no 'dsl' string; the API response changed")
+    if dsl is not None and not isinstance(dsl, str):
+        fail("GET /v1/mgmt/fga/schema has a non-string 'dsl'; the API response changed")
+    has_dsl = bool(dsl and dsl.strip())
+    if fga.get("schema") and not has_dsl:
+        fail("GET /v1/mgmt/fga/schema has a schema but no 'dsl'; the API response changed")
+    fga_present = has_dsl
 
     json.dump(
         {

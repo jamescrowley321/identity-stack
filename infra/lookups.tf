@@ -93,10 +93,11 @@ locals {
     },
   )
 
-  # A live value that is missing reads as the provider's default, as the
-  # provider itself does. One that is present but cannot be parsed (an unknown
-  # unit, a non-number) reads as "unparseable", which never matches a
-  # configured value: the check reports it rather than assuming the default.
+  # A live value that is missing (or has no unit; the lookup leaves those out)
+  # reads as the provider's default, as the provider itself does. One that is
+  # present but cannot be parsed (an unknown unit, a non-number) reads as
+  # "unparseable", which never matches a configured value: the precondition
+  # reports it rather than assuming the default.
   descope_session_live = merge(
     {
       for attr, d in local.descope_session_durations : attr => (
