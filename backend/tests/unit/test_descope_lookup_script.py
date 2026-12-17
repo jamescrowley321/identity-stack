@@ -45,8 +45,11 @@ GOOD = {
 }
 
 
-def run(lookup, monkeypatch, capsys, responses=None, query=None, key=KEY):
-    """Run main() against canned responses; return its parsed output, or the failure message."""
+def run(lookup, monkeypatch, capsys, responses=None, query=None, key=KEY, raw=False):
+    """Run main() against canned responses; return its parsed output, or the failure message.
+
+    With raw=True, return main()'s stdout and stderr together, unparsed.
+    """
     bodies = {**GOOD, **(responses or {})}
 
     def fake_get(url, project_id, management_key):
@@ -65,7 +68,10 @@ def run(lookup, monkeypatch, capsys, responses=None, query=None, key=KEY):
         lookup.main()
     except SystemExit:
         return capsys.readouterr().err
-    out = json.loads(capsys.readouterr().out)
+    captured = capsys.readouterr()
+    if raw:
+        return captured.out + captured.err
+    out = json.loads(captured.out)
     assert all(isinstance(v, str) for v in out.values()), "data.external needs a flat map of strings"
     return {k: json.loads(v) if k != "fga_schema_present" else v for k, v in out.items()}
 
@@ -79,8 +85,9 @@ def test_ids_by_name_with_tenant_scoped_roles_left_out(lookup, monkeypatch, caps
 
 
 def test_the_key_never_reaches_the_output(lookup, monkeypatch, capsys):
-    run(lookup, monkeypatch, capsys)
-    assert KEY not in capsys.readouterr().out
+    printed = run(lookup, monkeypatch, capsys, raw=True)
+    assert '"permissions"' in printed  # the output really was captured
+    assert KEY not in printed
 
 
 def test_missing_key_fails(lookup, monkeypatch, capsys):
