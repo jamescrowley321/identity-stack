@@ -28,6 +28,7 @@ Standard library only: it runs on the HCP Terraform runner.
 import http.client
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -137,13 +138,13 @@ def listed(data: dict, field: str, path: str, empty_ok: bool) -> list:
 
 
 def by_name(data: dict, field: str, path: str, empty_ok: bool, keep=lambda item: True) -> dict:
-    items = listed(data, field, path, empty_ok)
+    # The empty-list guard runs on what is kept, so a list whose every entry
+    # the filter drops (all roles tenant-scoped) is refused like an empty one.
+    items = [item for item in listed(data, field, path, empty_ok) if isinstance(item, dict) and keep(item)]
     if not items and not empty_ok:
-        fail(f"GET {path} returned an empty '{field}' list. {NEW_PROJECT_HINT}")
+        fail(f"GET {path} returned no usable {field}. {NEW_PROJECT_HINT}")
     ids: dict = {}
     for item in items:
-        if not isinstance(item, dict) or not keep(item):
-            continue
         name, ident = item.get("name"), item.get("id")
         if not isinstance(name, str):
             fail(f"GET {path} returned a {field[:-1]} without a name")
@@ -179,8 +180,10 @@ def tenant_ids(data: dict, path: str, wanted: set) -> dict:
 def main() -> None:
     query = json.load(sys.stdin)
     project_id = str(query.get("project_id", "")).strip()
-    if not project_id:
-        fail("query.project_id is empty")
+    # The ID becomes part of the API host name, so only the characters Descope
+    # project IDs use are accepted.
+    if not re.fullmatch(r"P[A-Za-z0-9]+", project_id):
+        fail("query.project_id must be a Descope project ID: 'P' followed by letters and digits")
     key = os.environ.get("DESCOPE_MANAGEMENT_KEY", "").strip()  # noqa: TID251 - operator script, outside the app
     if not key:
         fail("DESCOPE_MANAGEMENT_KEY is not set in the environment")
