@@ -39,14 +39,16 @@ locals {
   descope_live_role_ids         = jsondecode(data.external.descope.result.roles)
   descope_live_tenant_ids       = jsondecode(data.external.descope.result.tenants)
   descope_live_session_settings = jsondecode(data.external.descope.result.session_settings)
+  descope_live_fga_schema       = data.external.descope.result.fga_schema_present == "true"
 }
 
 # Session settings: configured versus live.
 #
 # The session settings in project.tf are adopted by import, so they have to
-# match the live project or the first apply silently changes it. This check
-# reads the live values and names every attribute that differs, as a warning on
-# the plan. A deliberate change shows up here too, as the difference it is.
+# match the live project or the first apply silently changes it. The
+# precondition on descope_session_settings.main (project.tf) reads the live
+# values, names every attribute that differs, and refuses to plan unless
+# descope_session_settings_allow_drift is set for a deliberate change.
 locals {
   descope_duration_unit_seconds = {
     second = 1
@@ -129,9 +131,13 @@ locals {
   ])
 }
 
-check "descope_session_settings_match_live" {
-  assert {
-    condition     = length(local.descope_session_drift) == 0
-    error_message = "descope_session_settings.main differs from the live project in: ${join(", ", local.descope_session_drift)}. Applying will change these live values; if that is not intended, set them in project.tf to the live values."
-  }
+variable "descope_session_settings_allow_drift" {
+  description = <<-EOT
+    Allow a plan whose session settings differ from the live project. Off by
+    default: descope_session_settings.main then refuses to plan, so an apply
+    (an unattended one included) can never quietly overwrite a live session
+    setting. Set it to true for the one run that changes them on purpose.
+  EOT
+  type        = bool
+  default     = false
 }
