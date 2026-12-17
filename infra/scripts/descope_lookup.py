@@ -108,10 +108,12 @@ def by_name(data: dict, field: str, path: str, keep=lambda item: True, only=None
         if not isinstance(item, dict) or not keep(item):
             continue
         name, ident = item.get("name"), item.get("id")
+        if not isinstance(name, str):
+            fail(f"GET {path} returned a {field[:-1]} without a name")
         if only is not None and name not in only:
             continue
-        if not isinstance(name, str) or not isinstance(ident, str) or not ident:
-            fail(f"GET {path} returned a {field[:-1]} without a name and an ID")
+        if not isinstance(ident, str) or not ident:
+            fail(f"GET {path} returned {field[:-1]} {name!r} without an ID")
         if name in ids:
             fail(f"two {field} are named {name!r}; looking one up by name would be a guess")
         ids[name] = ident
@@ -138,18 +140,24 @@ def main() -> None:
     # Only the tenants the root uses: a duplicate name elsewhere in the project
     # is none of its business.
     try:
-        wanted = set(json.loads(query.get("tenant_names", "[]")))
+        names = json.loads(query.get("tenant_names", "[]"))
     except ValueError:
-        fail("query.tenant_names is not a JSON list")
+        names = None
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+        fail("query.tenant_names must be a JSON list of strings")
+    wanted = set(names)
     tenants = by_name(read("/v1/mgmt/tenant/all"), "tenants", "/v1/mgmt/tenant/all", only=wanted)
 
     settings = read("/v1/mgmt/project/settings")
     # A JSON null counts as absent, as the provider treats it.
     session = {k: settings[k] for k in SESSION_KEYS if settings.get(k) is not None}
+    # A duration value without its unit is passed on without one, so that
+    # lookups.tf reports it as unparseable rather than assuming the default.
     for k in SESSION_DURATION_KEYS:
-        if settings.get(k) is not None and settings.get(f"{k}Unit") is not None:
+        if settings.get(k) is not None:
             session[k] = settings[k]
-            session[f"{k}Unit"] = settings[f"{k}Unit"]
+            if settings.get(f"{k}Unit") is not None:
+                session[f"{k}Unit"] = settings[f"{k}Unit"]
 
     json.dump(
         {
