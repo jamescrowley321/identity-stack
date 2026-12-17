@@ -143,7 +143,9 @@ def tenant_ids(data: dict, path: str, wanted: set) -> dict:
     lookups.tf treats it as ambiguous, which only matters before the access key
     is first bound.
     """
-    items = data.get("tenants")
+    # An absent list is an empty project, not a changed API: unlike permissions
+    # and roles, no tenants only means nothing can be bound yet.
+    items = data.get("tenants", [])
     if not isinstance(items, list):
         fail(f"GET {path} has no 'tenants' list; the API response changed")
     ids: dict = {name: [] for name in sorted(wanted)}

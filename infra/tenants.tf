@@ -36,7 +36,7 @@ removed {
 #
 # Trust: a name is only as good as who can create tenants. A name that no
 # tenant or several tenants carry gives a null ID, which only blocks the first
-# bind of the acme_api key (github.tf says which case); it cannot tell an
+# bind of the acme_api key (access_key.tf says which case); it cannot tell an
 # operator's "Acme Corp" from one an application admin created first
 # (POST /tenants). So the name is used once: descope_access_key.acme_api pins
 # its tenant after the first apply, E2E_TEST_TENANT_ID follows that binding,
