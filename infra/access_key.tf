@@ -14,7 +14,14 @@ resource "descope_access_key" "acme_api" {
   description = "Programmatic access for Acme Corp integrations"
 
   tenants = [{
-    tenant_id = var.descope_tenant_acme_id
-    roles     = [descope_role.viewer.name]
+    tenant_id = local.descope_tenant_ids.acme
+    roles     = [descope_role.this["viewer"].name]
   }]
+
+  lifecycle {
+    precondition {
+      condition     = local.descope_tenant_ids.acme != null
+      error_message = "The Descope project has no tenant named \"${var.descope_tenant_names.acme}\"; create it, or set descope_tenant_names.acme to the tenant's name."
+    }
+  }
 }

@@ -7,7 +7,6 @@ enable_inactivity        = true
 inactivity_time          = "30 minutes"
 
 # Tenants are managed outside Terraform (see tenants.tf). A prod project has no
-# tenants yet: create them in Descope, then set their IDs here and in the
-# prod workspace.
-# descope_tenant_acme_id   = "T..."
-# descope_tenant_globex_id = "T..."
+# tenants yet: create them in Descope. Their IDs are looked up by name; set
+# descope_tenant_names only if the prod tenants are named differently from
+# "Acme Corp" and "Globex Inc".

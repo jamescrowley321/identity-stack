@@ -40,32 +40,57 @@ resource "descope_project" "main" {
 # has a provider default and an unset attribute would plan a change from the
 # live value to that default. The values not taken from variables are the live
 # ones read from the workspace state on 2026-12-05 (fork provider v1.2.2, state
-# serial 5). trusted_device_extend_on_trusted_login was not in that state: false
-# is the provider default and the import plan confirms it.
+# serial 5); trusted_device_extend_on_trusted_login was not in that state and
+# is the provider default. None of them is trusted on that basis alone: the
+# descope_session_settings_match_live check (lookups.tf) compares every one of
+# them with the live project on each plan and names any that differ.
 import {
   to = descope_session_settings.main
   id = var.descope_project_id
 }
 
+locals {
+  descope_session_settings = {
+    refresh_token_rotation              = true
+    session_token_expiration            = var.session_token_expiration
+    refresh_token_expiration            = var.refresh_token_expiration
+    access_key_session_token_expiration = "3 minutes"
+    enable_inactivity                   = var.enable_inactivity
+    inactivity_time                     = var.inactivity_time
+
+    refresh_token_response_method          = "response_body"
+    refresh_token_cookie_policy            = "none"
+    refresh_token_cookie_domain            = ""
+    session_token_response_method          = "response_body"
+    session_token_cookie_policy            = "none"
+    session_token_cookie_domain            = ""
+    step_up_token_expiration               = "10 minutes"
+    trusted_device_token_expiration        = "365 days"
+    trusted_device_extend_on_trusted_login = false
+    user_jwt_template                      = ""
+    access_key_jwt_template                = ""
+  }
+}
+
 resource "descope_session_settings" "main" {
   project_id = descope_project.main.id
 
-  refresh_token_rotation              = true
-  session_token_expiration            = var.session_token_expiration
-  refresh_token_expiration            = var.refresh_token_expiration
-  access_key_session_token_expiration = "3 minutes"
-  enable_inactivity                   = var.enable_inactivity
-  inactivity_time                     = var.inactivity_time
+  refresh_token_rotation              = local.descope_session_settings.refresh_token_rotation
+  session_token_expiration            = local.descope_session_settings.session_token_expiration
+  refresh_token_expiration            = local.descope_session_settings.refresh_token_expiration
+  access_key_session_token_expiration = local.descope_session_settings.access_key_session_token_expiration
+  enable_inactivity                   = local.descope_session_settings.enable_inactivity
+  inactivity_time                     = local.descope_session_settings.inactivity_time
 
-  refresh_token_response_method          = "response_body"
-  refresh_token_cookie_policy            = "none"
-  refresh_token_cookie_domain            = ""
-  session_token_response_method          = "response_body"
-  session_token_cookie_policy            = "none"
-  session_token_cookie_domain            = ""
-  step_up_token_expiration               = "10 minutes"
-  trusted_device_token_expiration        = "365 days"
-  trusted_device_extend_on_trusted_login = false
-  user_jwt_template                      = ""
-  access_key_jwt_template                = ""
+  refresh_token_response_method          = local.descope_session_settings.refresh_token_response_method
+  refresh_token_cookie_policy            = local.descope_session_settings.refresh_token_cookie_policy
+  refresh_token_cookie_domain            = local.descope_session_settings.refresh_token_cookie_domain
+  session_token_response_method          = local.descope_session_settings.session_token_response_method
+  session_token_cookie_policy            = local.descope_session_settings.session_token_cookie_policy
+  session_token_cookie_domain            = local.descope_session_settings.session_token_cookie_domain
+  step_up_token_expiration               = local.descope_session_settings.step_up_token_expiration
+  trusted_device_token_expiration        = local.descope_session_settings.trusted_device_token_expiration
+  trusted_device_extend_on_trusted_login = local.descope_session_settings.trusted_device_extend_on_trusted_login
+  user_jwt_template                      = local.descope_session_settings.user_jwt_template
+  access_key_jwt_template                = local.descope_session_settings.access_key_jwt_template
 }
