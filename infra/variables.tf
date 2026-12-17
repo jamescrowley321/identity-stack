@@ -90,4 +90,15 @@ variable "inactivity_time" {
     condition     = can(regex("^[0-9]+ (second|minute|hour|day|week)s?$", var.inactivity_time))
     error_message = "inactivity_time must be \"<number> <seconds|minutes|hours|days|weeks>\", e.g. \"30 minutes\"."
   }
+
+  validation {
+    condition = try(
+      tonumber(split(" ", var.inactivity_time)[0]) * lookup(
+        { second = 1, minute = 60, hour = 3600, day = 86400, week = 604800 },
+        trimsuffix(split(" ", var.inactivity_time)[1], "s"), 0
+      ) >= 600,
+      false
+    )
+    error_message = "inactivity_time must be at least 10 minutes (Descope's minimum)."
+  }
 }

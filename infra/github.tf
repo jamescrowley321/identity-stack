@@ -86,8 +86,12 @@ resource "github_actions_secret" "e2e_test_tenant_id" {
 
   lifecycle {
     precondition {
-      condition     = try(!contains(["", "missing-tenant"], local.descope_acme_bound_tenant_id), false)
-      error_message = "Refusing to write an empty E2E_TEST_TENANT_ID: descope_access_key.acme_api is bound to no tenant. Before the first apply this means the project has no tenant named \"${var.descope_tenant_names.acme}\" (create it, or set descope_tenant_names.acme); after it, the key's binding was removed in Descope (replace descope_access_key.acme_api)."
+      condition = try(!contains(["", "missing-tenant"], local.descope_acme_bound_tenant_id), false)
+      error_message = (
+        local.descope_acme_bound_tenant_id == "missing-tenant"
+        ? "Refusing to write E2E_TEST_TENANT_ID: the Descope project has no tenant named \"${var.descope_tenant_names.acme}\". Create it, or set descope_tenant_names.acme to the tenant's name."
+        : "Refusing to write E2E_TEST_TENANT_ID: descope_access_key.acme_api has ${length(local.descope_acme_bound_tenants)} tenants in Descope, not 1. Restore its tenant there, or replace descope_access_key.acme_api."
+      )
     }
   }
 }

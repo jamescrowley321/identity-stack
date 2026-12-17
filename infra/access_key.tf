@@ -32,16 +32,20 @@ resource "descope_access_key" "acme_api" {
     # renamed or deleted tenant must not block every plan of the root. The
     # E2E_TEST_TENANT_ID precondition (github.tf) fails a plan that would bind
     # or write no tenant at all, and the check below warns about the rest.
-    ignore_changes = [tenants]
+    # Only the tenant ID is pinned: the key's roles in it stay enforced, so
+    # role drift (say viewer -> owner, made out of band) is still reverted.
+    ignore_changes = [tenants[0].tenant_id]
   }
 }
 
 # The tenant the Acme key is actually bound to: the pinned binding, which is
 # the lookup result only when the key is first created.
 locals {
-  # null when the key has no tenant: not created yet with a failed lookup, or
-  # the binding was removed out of band (ignore_changes does not restore it).
-  descope_acme_bound_tenant_id = try(one(descope_access_key.acme_api.tenants).tenant_id, null)
+  # The key is meant to have exactly one tenant. Any other count (a binding
+  # removed or added out of band) gives null, and the E2E_TEST_TENANT_ID
+  # precondition names the count.
+  descope_acme_bound_tenants   = descope_access_key.acme_api.tenants == null ? [] : descope_access_key.acme_api.tenants
+  descope_acme_bound_tenant_id = length(local.descope_acme_bound_tenants) == 1 ? local.descope_acme_bound_tenants[0].tenant_id : null
 }
 
 check "descope_acme_tenant_binding" {
