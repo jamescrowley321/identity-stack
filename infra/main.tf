@@ -1,4 +1,7 @@
 terraform {
+  # for_each import blocks, import IDs from expressions and removed blocks.
+  required_version = ">= 1.9"
+
   cloud {
     organization = "jamescrowley321"
 
