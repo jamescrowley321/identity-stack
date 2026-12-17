@@ -1,8 +1,9 @@
 # Tenants are managed outside Terraform.
 #
 # The official descope/descope provider has no descope_tenant resource (none as
-# of v1.4.0; the upstream pull request that would have added one,
-# descope/terraform-provider-descope#344, was closed unmerged on 2026-12-02). The
+# of v1.5.0, released 2026-12-07; the upstream pull requests that would have
+# added one, descope/terraform-provider-descope#344 and #487, were both closed
+# unmerged, on 2026-12-02 and 2026-11-26). The
 # two tenants this root used to create, Acme Corp and Globex Inc, stay in
 # Descope untouched; this root now takes their IDs as inputs. Change a tenant in
 # the Descope console or through the management API.

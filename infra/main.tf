@@ -18,7 +18,7 @@ terraform {
     # jamescrowley321/descope; the move is recorded in PROVIDERS.md.
     descope = {
       source  = "descope/descope"
-      version = "~> 1.4"
+      version = "~> 1.5"
     }
     github = {
       source  = "integrations/github"
