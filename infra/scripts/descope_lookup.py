@@ -99,7 +99,7 @@ def get(url: str, project_id: str, key: str) -> dict:
     return data
 
 
-def by_name(data: dict, field: str, path: str, keep=lambda item: True) -> dict:
+def by_name(data: dict, field: str, path: str, keep=lambda item: True, only=None) -> dict:
     items = data.get(field)
     if not isinstance(items, list):
         fail(f"GET {path} has no '{field}' list; the API response changed")
@@ -108,6 +108,8 @@ def by_name(data: dict, field: str, path: str, keep=lambda item: True) -> dict:
         if not isinstance(item, dict) or not keep(item):
             continue
         name, ident = item.get("name"), item.get("id")
+        if only is not None and name not in only:
+            continue
         if not isinstance(name, str) or not isinstance(ident, str) or not ident:
             fail(f"GET {path} returned a {field[:-1]} without a name and an ID")
         if name in ids:
@@ -133,12 +135,19 @@ def main() -> None:
     permissions = by_name(read("/v1/mgmt/permission/all"), "permissions", "/v1/mgmt/permission/all")
     # Project-level roles only: a tenant-scoped role can share a name with one.
     roles = by_name(read("/v1/mgmt/role/all"), "roles", "/v1/mgmt/role/all", keep=lambda r: not r.get("tenantId"))
-    tenants = by_name(read("/v1/mgmt/tenant/all"), "tenants", "/v1/mgmt/tenant/all")
+    # Only the tenants the root uses: a duplicate name elsewhere in the project
+    # is none of its business.
+    try:
+        wanted = set(json.loads(query.get("tenant_names", "[]")))
+    except ValueError:
+        fail("query.tenant_names is not a JSON list")
+    tenants = by_name(read("/v1/mgmt/tenant/all"), "tenants", "/v1/mgmt/tenant/all", only=wanted)
 
     settings = read("/v1/mgmt/project/settings")
-    session = {k: settings[k] for k in SESSION_KEYS if k in settings}
+    # A JSON null counts as absent, as the provider treats it.
+    session = {k: settings[k] for k in SESSION_KEYS if settings.get(k) is not None}
     for k in SESSION_DURATION_KEYS:
-        if k in settings and f"{k}Unit" in settings:
+        if settings.get(k) is not None and settings.get(f"{k}Unit") is not None:
             session[k] = settings[k]
             session[f"{k}Unit"] = settings[f"{k}Unit"]
 

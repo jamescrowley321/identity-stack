@@ -78,14 +78,16 @@ resource "github_actions_secret" "e2e_test_email" {
 }
 
 resource "github_actions_secret" "e2e_test_tenant_id" {
-  repository      = var.github_repository
-  secret_name     = "E2E_TEST_TENANT_ID"
-  plaintext_value = local.descope_tenant_ids.acme
+  repository  = var.github_repository
+  secret_name = "E2E_TEST_TENANT_ID"
+  # The tenant the acme_api key is bound to (pinned; see access_key.tf), not
+  # a fresh name lookup, so the secret cannot be moved by renaming a tenant.
+  plaintext_value = local.descope_acme_bound_tenant_id
 
   lifecycle {
     precondition {
-      condition     = local.descope_tenant_ids.acme != null
-      error_message = "Refusing to write an empty E2E_TEST_TENANT_ID: the Descope project has no tenant named \"${var.descope_tenant_names.acme}\"."
+      condition     = local.descope_acme_bound_tenant_id != null && local.descope_acme_bound_tenant_id != ""
+      error_message = "Refusing to write an empty E2E_TEST_TENANT_ID."
     }
   }
 }

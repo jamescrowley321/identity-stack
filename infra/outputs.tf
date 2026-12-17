@@ -20,8 +20,8 @@ output "integration_test_access_key_cleartext" {
 }
 
 output "tenant_acme_id" {
-  description = "Tenant ID for Acme Corp, looked up by name in the live project (null if the project has no such tenant)"
-  value       = local.descope_tenant_ids.acme
+  description = "Tenant ID for Acme Corp: the tenant the acme_api key is bound to (pinned after the first apply)"
+  value       = local.descope_acme_bound_tenant_id
 }
 
 output "tenant_globex_id" {

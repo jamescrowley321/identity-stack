@@ -27,6 +27,8 @@ data "external" "descope" {
   program = ["python3", "${path.module}/scripts/descope_lookup.py"]
   query = {
     project_id = var.descope_project_id
+    # Only these tenants are returned, and only a duplicate among them fails.
+    tenant_names = jsonencode(values(var.descope_tenant_names))
   }
 }
 
@@ -86,15 +88,22 @@ locals {
     },
   )
 
-  # Missing live values read as the provider's defaults, as the provider does.
+  # A live value that is missing reads as the provider's default, as the
+  # provider itself does. One that is present but cannot be parsed (an unknown
+  # unit, a non-number) reads as "unparseable", which never matches a
+  # configured value: the check reports it rather than assuming the default.
   descope_session_live = merge(
     {
-      for attr, d in local.descope_session_durations : attr => tostring(
-        try(
-          local.descope_live_session_settings[d.key] *
-          local.descope_duration_unit_seconds[trimsuffix(local.descope_live_session_settings["${d.key}Unit"], "s")],
-          tonumber(split(" ", d.default)[0]) * local.descope_duration_unit_seconds[trimsuffix(split(" ", d.default)[1], "s")]
+      for attr, d in local.descope_session_durations : attr => (
+        contains(keys(local.descope_live_session_settings), d.key)
+        ? try(
+          tostring(
+            local.descope_live_session_settings[d.key] *
+            local.descope_duration_unit_seconds[trimsuffix(local.descope_live_session_settings["${d.key}Unit"], "s")]
+          ),
+          "unparseable"
         )
+        : tostring(tonumber(split(" ", d.default)[0]) * local.descope_duration_unit_seconds[trimsuffix(split(" ", d.default)[1], "s")])
       )
     },
     {

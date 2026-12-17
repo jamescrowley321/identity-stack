@@ -35,10 +35,12 @@ removed {
 # down: Descope assigns them, and they differ per project.
 #
 # Trust: a name is only as good as who can create tenants. The lookup refuses
-# two tenants with the same name, but it cannot tell an operator's "Acme Corp"
-# from one an application admin created first (POST /tenants). The resolved
-# IDs are the tenant_acme_id / tenant_globex_id outputs: check them in the plan
-# before the first apply against a new project.
+# two tenants with one of these names, but it cannot tell an operator's
+# "Acme Corp" from one an application admin created first (POST /tenants).
+# So the name is used once: descope_access_key.acme_api pins its tenant after
+# the first apply, E2E_TEST_TENANT_ID follows that binding, and a check warns
+# if the name later resolves to a different tenant (access_key.tf). Before the
+# first apply against a new project, check the tenant_acme_id output.
 variable "descope_tenant_names" {
   description = "Names of the tenants this root scopes keys and secrets to, as they are named in the Descope project. Their IDs are looked up by these names."
   type = object({
