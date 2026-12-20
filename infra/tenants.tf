@@ -41,8 +41,11 @@ removed {
 # (POST /tenants). So the name is used once: descope_access_key.acme_api pins
 # its tenant after the first apply, E2E_TEST_TENANT_ID follows that binding,
 # and a check warns if the name later resolves to a different tenant, or to
-# none or several (access_key.tf). Before the first apply against a new
-# project, check the tenant_acme_id output.
+# none or several (access_key.tf). To close the first bind too, set
+# descope_acme_tenant_id: the key is then bound to that ID, and only if a
+# tenant with the Acme name has it, so a look-alike tenant created first is
+# never picked. Without it, check the tenant_acme_id output before the first
+# apply against a new project.
 variable "descope_tenant_names" {
   description = "Names of the tenants this root scopes keys and secrets to, as they are named in the Descope project. Their IDs are looked up by these names."
   type = object({
@@ -53,6 +56,12 @@ variable "descope_tenant_names" {
     acme   = "Acme Corp"
     globex = "Globex Inc"
   }
+}
+
+variable "descope_acme_tenant_id" {
+  description = "ID of the tenant the acme_api key is first bound to. When set, the first bind uses this ID instead of the name lookup, and is refused unless a tenant named descope_tenant_names.acme has it. Null falls back to the name, which cannot tell the real tenant from a look-alike created first."
+  type        = string
+  default     = null
 }
 
 locals {
@@ -67,4 +76,13 @@ locals {
   descope_tenant_ids = {
     for k, ids in local.descope_tenant_id_candidates : k => length(ids) == 1 ? ids[0] : null
   }
+
+  # The Acme tenant as this root expects it: the pinned ID when one is set
+  # (null unless a tenant with the Acme name has it, duplicates or not),
+  # otherwise the name lookup.
+  descope_acme_expected_tenant_id = (
+    var.descope_acme_tenant_id == null ? local.descope_tenant_ids.acme
+    : contains(local.descope_tenant_id_candidates.acme, var.descope_acme_tenant_id) ? var.descope_acme_tenant_id
+    : null
+  )
 }
