@@ -12,14 +12,7 @@ import { execSync } from "node:child_process";
 
 // GHSA id -> reason. Only add an entry when the advisory is genuinely
 // unreachable in this app; keep the reason specific.
-const ALLOWLIST = {
-  "GHSA-qwww-vcr4-c8h2":
-    "React Router RSC-mode CSRF bypass. This is a client-only SPA that does " +
-    "not use React Server Components / RSC mode, so the vulnerable code path " +
-    "is never reached. The only 'fix' is a breaking downgrade to " +
-    "react-router-dom@7.11.0. Revisit if we adopt RSC or react-router ships a " +
-    "forward fix.",
-};
+const ALLOWLIST = {};
 
 const GATE = new Set(["high", "critical"]);
 
