@@ -1,209 +1,258 @@
-# Permissions
-# Organized by resource domain: projects, members, documents, settings, billing
+# Permissions and roles.
+#
+# Keyed by name, which is how Descope identifies them to people and how a role
+# lists its permissions. Descope also assigns each one an ID; this root never
+# writes one down. The import blocks below look the IDs up by name at plan
+# time (lookups.tf).
 
-resource "descope_permission" "projects_create" {
-  name        = "projects.create"
-  description = "Create new projects/tenants"
+locals {
+  descope_permissions = {
+    "projects.create"     = "Create new projects/tenants"
+    "projects.read"       = "View projects and their settings"
+    "projects.update"     = "Update project settings"
+    "projects.delete"     = "Delete projects"
+    "members.invite"      = "Invite new members to a tenant"
+    "members.remove"      = "Remove members from a tenant"
+    "members.update_role" = "Change a member's role within a tenant"
+    "documents.read"      = "View documents and resources"
+    "documents.write"     = "Create and edit documents and resources"
+    "documents.delete"    = "Delete documents and resources"
+    "settings.manage"     = "Manage tenant settings and configuration"
+    "billing.manage"      = "Manage billing and subscription settings"
+  }
+
+  descope_roles = {
+    owner = {
+      description = "Full access including billing"
+      permissions = [
+        "projects.create",
+        "projects.read",
+        "projects.update",
+        "projects.delete",
+        "members.invite",
+        "members.remove",
+        "members.update_role",
+        "documents.read",
+        "documents.write",
+        "documents.delete",
+        "settings.manage",
+        "billing.manage",
+      ]
+    }
+    admin = {
+      description = "Full access except billing"
+      permissions = [
+        "projects.create",
+        "projects.read",
+        "projects.update",
+        "projects.delete",
+        "members.invite",
+        "members.remove",
+        "members.update_role",
+        "documents.read",
+        "documents.write",
+        "documents.delete",
+        "settings.manage",
+      ]
+    }
+    member = {
+      description = "Standard team member with read/write access"
+      permissions = [
+        "projects.read",
+        "projects.update",
+        "members.invite",
+        "documents.read",
+        "documents.write",
+      ]
+    }
+    viewer = {
+      description = "Read-only access"
+      permissions = [
+        "projects.read",
+        "documents.read",
+      ]
+    }
+  }
 }
 
-resource "descope_permission" "projects_read" {
-  name        = "projects.read"
-  description = "View projects and their settings"
+resource "descope_permission" "this" {
+  for_each = local.descope_permissions
+
+  project_id  = descope_project.main.id
+  name        = each.key
+  description = each.value
 }
 
-resource "descope_permission" "projects_update" {
-  name        = "projects.update"
-  description = "Update project settings"
+resource "descope_role" "this" {
+  for_each = local.descope_roles
+
+  project_id  = descope_project.main.id
+  name        = each.key
+  description = each.value.description
+  permissions = [for p in each.value.permissions : descope_permission.this[p].name]
 }
 
-resource "descope_permission" "projects_delete" {
-  name        = "projects.delete"
-  description = "Delete projects"
-}
-
-resource "descope_permission" "members_invite" {
-  name        = "members.invite"
-  description = "Invite new members to a tenant"
-}
-
-resource "descope_permission" "members_remove" {
-  name        = "members.remove"
-  description = "Remove members from a tenant"
-}
-
-resource "descope_permission" "members_update_role" {
-  name        = "members.update_role"
-  description = "Change a member's role within a tenant"
-}
-
-resource "descope_permission" "documents_read" {
-  name        = "documents.read"
-  description = "View documents and resources"
-}
-
-resource "descope_permission" "documents_write" {
-  name        = "documents.write"
-  description = "Create and edit documents and resources"
-}
-
-resource "descope_permission" "documents_delete" {
-  name        = "documents.delete"
-  description = "Delete documents and resources"
-}
-
-resource "descope_permission" "settings_manage" {
-  name        = "settings.manage"
-  description = "Manage tenant settings and configuration"
-}
-
-resource "descope_permission" "billing_manage" {
-  name        = "billing.manage"
-  description = "Manage billing and subscription settings"
-}
-
-# Roles
-# Each role includes a curated set of permissions.
-
-resource "descope_role" "owner" {
-  name        = "owner"
-  description = "Full access including billing"
-
-  permission_names = [
-    descope_permission.projects_create.name,
-    descope_permission.projects_read.name,
-    descope_permission.projects_update.name,
-    descope_permission.projects_delete.name,
-    descope_permission.members_invite.name,
-    descope_permission.members_remove.name,
-    descope_permission.members_update_role.name,
-    descope_permission.documents_read.name,
-    descope_permission.documents_write.name,
-    descope_permission.documents_delete.name,
-    descope_permission.settings_manage.name,
-    descope_permission.billing_manage.name,
-  ]
-}
-
-resource "descope_role" "admin" {
-  name        = "admin"
-  description = "Full access except billing"
-
-  permission_names = [
-    descope_permission.projects_create.name,
-    descope_permission.projects_read.name,
-    descope_permission.projects_update.name,
-    descope_permission.projects_delete.name,
-    descope_permission.members_invite.name,
-    descope_permission.members_remove.name,
-    descope_permission.members_update_role.name,
-    descope_permission.documents_read.name,
-    descope_permission.documents_write.name,
-    descope_permission.documents_delete.name,
-    descope_permission.settings_manage.name,
-  ]
-}
-
-resource "descope_role" "member" {
-  name        = "member"
-  description = "Standard team member with read/write access"
-
-  permission_names = [
-    descope_permission.projects_read.name,
-    descope_permission.projects_update.name,
-    descope_permission.members_invite.name,
-    descope_permission.documents_read.name,
-    descope_permission.documents_write.name,
-  ]
-}
-
-resource "descope_role" "viewer" {
-  name        = "viewer"
-  description = "Read-only access"
-
-  permission_names = [
-    descope_permission.projects_read.name,
-    descope_permission.documents_read.name,
-  ]
-}
-
-# Import pre-existing roles into state
+# Adoption of the live roles and permissions.
+#
+# The fork stored a role's or permission's name as its ID; the official
+# provider uses the ID Descope assigns, imports with `<project_id>/<id>`, and
+# cannot read the fork's state for these resources. So the migration runbook
+# removes the fork's addresses from the state with `terraform state rm`, and
+# these blocks adopt the same live objects again: nothing is created or deleted
+# in Descope.
+#
+# Only names the lookup finds are imported. A permission or role the project
+# does not have yet (a new prod project, say) is planned as a create instead of
+# failing the plan with "Cannot import non-existent remote object". Once one is
+# in the state with the same ID, its import block is a no-op.
 import {
-  to = descope_role.owner
-  id = "owner"
+  for_each = {
+    for name in keys(local.descope_permissions) : name => local.descope_live_permission_ids[name]
+    if contains(keys(local.descope_live_permission_ids), name)
+  }
+  to = descope_permission.this[each.key]
+  id = "${var.descope_project_id}/${each.value}"
 }
 
 import {
-  to = descope_role.admin
-  id = "admin"
+  for_each = {
+    for name in keys(local.descope_roles) : name => local.descope_live_role_ids[name]
+    if contains(keys(local.descope_live_role_ids), name)
+  }
+  to = descope_role.this[each.key]
+  id = "${var.descope_project_id}/${each.value}"
 }
 
-import {
-  to = descope_role.member
-  id = "member"
+# The fork's addresses for the same objects. Runbook step 6 takes them out of
+# the state with `terraform state rm` (the official provider cannot decode
+# them). These blocks record that they left without being destroyed, so a plan
+# never deletes a live permission or role that the imports above adopt; once
+# the addresses are gone from the state, they are no-ops.
+
+removed {
+  from = descope_permission.projects_create
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-import {
-  to = descope_role.viewer
-  id = "viewer"
+removed {
+  from = descope_permission.projects_read
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-# Import pre-existing permissions into state
-import {
-  to = descope_permission.projects_create
-  id = "projects.create"
+removed {
+  from = descope_permission.projects_update
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-import {
-  to = descope_permission.projects_read
-  id = "projects.read"
+removed {
+  from = descope_permission.projects_delete
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-import {
-  to = descope_permission.projects_update
-  id = "projects.update"
+removed {
+  from = descope_permission.members_invite
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-import {
-  to = descope_permission.projects_delete
-  id = "projects.delete"
+removed {
+  from = descope_permission.members_remove
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-import {
-  to = descope_permission.members_invite
-  id = "members.invite"
+removed {
+  from = descope_permission.members_update_role
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-import {
-  to = descope_permission.members_remove
-  id = "members.remove"
+removed {
+  from = descope_permission.documents_read
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-import {
-  to = descope_permission.members_update_role
-  id = "members.update_role"
+removed {
+  from = descope_permission.documents_write
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-import {
-  to = descope_permission.documents_read
-  id = "documents.read"
+removed {
+  from = descope_permission.documents_delete
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-import {
-  to = descope_permission.documents_write
-  id = "documents.write"
+removed {
+  from = descope_permission.settings_manage
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-import {
-  to = descope_permission.documents_delete
-  id = "documents.delete"
+removed {
+  from = descope_permission.billing_manage
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-import {
-  to = descope_permission.settings_manage
-  id = "settings.manage"
+removed {
+  from = descope_role.owner
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-import {
-  to = descope_permission.billing_manage
-  id = "billing.manage"
+removed {
+  from = descope_role.admin
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_role.member
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = descope_role.viewer
+
+  lifecycle {
+    destroy = false
+  }
 }

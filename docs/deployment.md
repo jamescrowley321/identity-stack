@@ -47,7 +47,7 @@ Full variable reference: [environment-variables.md](environment-variables.md).
 
 ## Descope project configuration (Terraform)
 
-The Descope project itself (tenants, roles, permissions, FGA, applications) is managed as code under `infra/` with the [descope provider fork](https://github.com/jamescrowley321/terraform-provider-descope):
+The Descope project itself (session settings, roles, permissions, FGA, access keys) is managed as code under `infra/` with the official [Descope provider](https://registry.terraform.io/providers/descope/descope/latest) (`descope/descope`). Tenants are created and changed in Descope, outside Terraform; `infra/` looks their IDs up by tenant name (`descope_tenant_names`; see [`infra/PROVIDERS.md`](../infra/PROVIDERS.md)):
 
 ```bash
 cd infra

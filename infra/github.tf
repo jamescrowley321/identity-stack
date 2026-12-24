@@ -35,6 +35,17 @@ resource "github_actions_secret" "descope_client_secret" {
 # Regenerating it was never necessary anyway: a token that has expired stays
 # expired, so this is a static fixture, not derived infrastructure. It is now an
 # ordinary sensitive input, guarded the same way the other CI secrets are.
+# The old minting resource is still in the workspace state (the last apply
+# predates its removal). Forget it rather than destroy it: it never stood for
+# anything outside Terraform, and forgetting keeps the plan at 0 to destroy.
+removed {
+  from = terraform_data.expired_token
+
+  lifecycle {
+    destroy = false
+  }
+}
+
 resource "github_actions_secret" "descope_expired_token" {
   repository      = var.github_repository
   secret_name     = "DESCOPE_EXPIRED_TOKEN"
@@ -67,7 +78,24 @@ resource "github_actions_secret" "e2e_test_email" {
 }
 
 resource "github_actions_secret" "e2e_test_tenant_id" {
-  repository      = var.github_repository
-  secret_name     = "E2E_TEST_TENANT_ID"
-  plaintext_value = descope_tenant.acme.id
+  repository  = var.github_repository
+  secret_name = "E2E_TEST_TENANT_ID"
+  # The tenant the acme_api key is bound to (pinned; see access_key.tf), not
+  # a fresh name lookup, so the secret cannot be moved by renaming a tenant.
+  plaintext_value = local.descope_acme_bound_tenant_id
+
+  lifecycle {
+    precondition {
+      condition     = local.descope_acme_bound_tenant_id != null && length(local.descope_acme_bound_tenants) == 1
+      error_message = "Refusing to write E2E_TEST_TENANT_ID: descope_access_key.acme_api has ${length(local.descope_acme_bound_tenants)} tenants in Descope, not 1. Restore its tenant there, or replace both terraform_data.descope_acme_first_bind and descope_access_key.acme_api (terraform apply -replace=... -replace=...)."
+    }
+
+    # Role drift on the pinned binding blocks the plan rather than being
+    # reverted quietly or ignored.
+    precondition {
+      condition     = length(local.descope_acme_bound_tenants) != 1 || local.descope_acme_bound_roles == local.descope_acme_expected_roles
+      error_message = "descope_access_key.acme_api's roles in its tenant are [${join(", ", sort(tolist(local.descope_acme_bound_roles)))}], not [${join(", ", sort(tolist(local.descope_acme_expected_roles)))}]. Restore them in Descope, or replace both terraform_data.descope_acme_first_bind and descope_access_key.acme_api (terraform apply -replace=... -replace=...)."
+    }
+  }
+
 }

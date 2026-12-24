@@ -27,7 +27,7 @@ A comprehensive reference project demonstrating a provider-independent identity 
 │  PostgreSQL    │  │  Terraform (IaC)    │
 │  Canonical     │  │  terraform-         │
 │  identity      │  │  provider-descope   │
-│  store         │  │  (fork) provisions  │
+│  store         │  │  provisions         │
 │                │  │  Descope config     │
 └────────────────┘  └─────────────────────┘
 ```
@@ -48,7 +48,7 @@ The backend runs in one of two **deployment modes** (`DEPLOYMENT_MODE`): *standa
 | Auth (Backend) | py-identity-model (5.0.0 pre-release, pinned to a commit) | Vendor-agnostic token validation; enforces each provider's signing-algorithm allowlist, refuses HMAC algorithms and weak keys, and pulls cryptography>=50 (PYSEC-2026-3552/3553/3554 fixes) |
 | Data | PostgreSQL + SQLModel / SQLAlchemy 2 + Alembic | Canonical identity store, migrations |
 | Observability | OpenTelemetry | Tracing (OTLP export) |
-| IaC | Terraform + descope provider (fork) | Descope project configuration |
+| IaC | Terraform + descope provider (official `descope/descope`) | Descope project configuration |
 | Testing | Vitest (frontend) · pytest + Playwright (backend) | Unit and E2E |
 
 ## Prerequisites
@@ -71,7 +71,7 @@ cd identity-stack
 
 ### 2. Provision the Descope project
 
-`terraform init` downloads the [descope provider fork](https://github.com/jamescrowley321/terraform-provider-descope) from the registry (`jamescrowley321/descope ~> 1.0`); you only need to build it yourself to work on the provider.
+`terraform init` downloads the official [Descope provider](https://registry.terraform.io/providers/descope/descope/latest) from the registry (`descope/descope ~> 1.5`). Tenants are not managed by Terraform: the official provider has no tenant resource, so `infra/` looks the tenant IDs up by name through the Descope management API (`infra/lookups.tf`; see [`infra/PROVIDERS.md`](infra/PROVIDERS.md)).
 
 ```bash
 cd infra
@@ -81,7 +81,7 @@ terraform init
 TF_WORKSPACE=identity-stack-dev terraform apply -var-file=environments/dev.tfvars
 ```
 
-`e2e_test_email` and `descope_expired_token` have no defaults either, so Terraform asks for them unless they are set (`infra/variables.tf`). Terraform imports the existing project and manages its settings, tenants, permissions and roles, the FGA schema, access keys and the CI secrets (`infra/github.tf`). After applying, retrieve the integration-test credentials:
+`e2e_test_email` and `descope_expired_token` have no defaults either, so Terraform asks for them unless they are set (`infra/variables.tf`). The tenant IDs are looked up by tenant name (`descope_tenant_names` in `infra/tenants.tf`), except that the Acme access key is first bound to `descope_acme_tenant_id` when it is set (dev sets it), so a look-alike tenant cannot take the key. Terraform imports the existing project and manages its session settings, permissions and roles, the FGA schema, access keys and the CI secrets (`infra/github.tf`). After applying, retrieve the integration-test credentials:
 
 ```bash
 terraform output integration_test_access_key_id         # → DESCOPE_CLIENT_ID
@@ -328,7 +328,7 @@ identity-stack/
 │   │   └── services/  # Business logic + provider sync adapters
 │   ├── migrations/    # Alembic
 │   └── ...
-├── infra/             # Terraform (descope provider fork)
+├── infra/             # Terraform (official descope provider)
 │   ├── main.tf
 │   ├── project.tf
 │   ├── access_key.tf
