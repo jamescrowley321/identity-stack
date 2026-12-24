@@ -407,7 +407,7 @@ def _attribute_value(values: object) -> AttributeValue:
         return None
     try:
         value = json.loads(values[0])
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         return values[0]
     if isinstance(value, float) and not math.isfinite(value):
         return values[0]

@@ -90,3 +90,13 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
+    # Version policy, not a security exception: runtimes stay on an LTS /
+    # even-numbered release. Node's odd majors are never LTS, and the backend
+    # tracks even Python minors only. The docker ecosystem's ignore versions are
+    # Ruby-style ranges matched against the tag's numeric part ("25-alpine" is
+    # 25, "3.15-slim" is 3.15); it has no "25.x" wildcard, hence the ranges.
+    ignore:
+      - dependency-name: "node"
+        versions: [">= 23, < 24", ">= 25, < 26", ">= 27, < 28", ">= 29, < 30"]
+      - dependency-name: "python"
+        versions: [">= 3.13, < 3.14", ">= 3.15, < 3.16", ">= 3.17, < 3.18"]
