@@ -109,7 +109,7 @@ test-e2e-zitadel: ## run the shared UI and API e2e suite and the Zitadel suite a
 test-all: lint test-unit test-frontend test-integration ## run all checks
 
 security: ## run security scans (pip-audit, npm audit)
-	cd backend && pip-audit --desc --ignore-vuln CVE-2026-4539
+	cd backend && pip-audit --desc
 	cd frontend && npm audit --omit=dev --audit-level=high
 
 dev-backend: ## start backend dev server
