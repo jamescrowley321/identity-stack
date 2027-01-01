@@ -69,9 +69,17 @@ else
   note "uv sync failed; backend deps are missing"
 fi
 
-# CI runs the frontend on Node 26.
+# CI runs the frontend on Node 26, at or above the engines floor in
+# frontend/package.json. frontend/.npmrc sets engine-strict, so an older 26.x
+# fails npm ci; ask npm itself rather than copy the floor here.
 node_major() { node --version 2> /dev/null | sed -E 's/^v([0-9]+).*/\1/'; }
-if [[ "$(node_major)" != 26 ]]; then
+node_fits() {
+  [[ "$(node_major)" == 26 ]] && command -v npm > /dev/null || return 1
+  local out
+  out=$(cd frontend && npm ci --dry-run 2>&1)
+  [[ "$out" != *EBADENGINE* ]]
+}
+if ! node_fits; then
   export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
   # nvm does not support nounset, so relax it around nvm only.
   set +u
@@ -96,11 +104,11 @@ if [[ "$(node_major)" != 26 ]]; then
   fi
   set -u
 fi
-if [[ "$(node_major)" == 26 ]]; then
+if node_fits; then
   note "node $(node --version)"
   persist_path "$(dirname "$(command -v node)")"
 else
-  note "node 26 is not available (found: $(node --version 2>&1)); frontend checks may differ from CI"
+  note "node 26 at the frontend's engines floor is not available (found: $(node --version 2>&1)); npm ci will fail"
 fi
 
 if (cd frontend && npm ci > /dev/null 2>&1); then
