@@ -20,7 +20,7 @@ def _iso(epoch_seconds: object) -> str | None:
         return None
     try:
         return datetime.fromtimestamp(epoch_seconds, tz=timezone.utc).isoformat()
-    except (OverflowError, OSError, ValueError):
+    except OverflowError, OSError, ValueError:
         return None
 
 

@@ -11,7 +11,8 @@ Thanks for your interest in contributing.
 
 ## Local development
 
-- The frontend supports **Node.js 22.22.2 or newer** (`^22.22.2 || ^24.15.0 || >=26.0.0` in `frontend/package.json`), matching the Node 22 that CI runs. The floor follows the strictest `engines` range among the dependencies, so it may rise when they do. The repo-root `.nvmrc` says `22`, so `nvm install` or `fnm install` fetches the latest 22.x (`use` only switches to a 22.x already installed, which may be below the floor). CI's `setup-node` steps read the same file with `check-latest: true`, so they also get the latest 22.x rather than an older cached one.
+- CI runs the frontend on **Node.js 26**, the Active LTS line; use it locally too. The repo-root `.nvmrc` says `26`, so `nvm install` or `fnm install` fetches the latest 26.x (`use` only switches to a version already installed). CI's `setup-node` steps read the same file with `check-latest: true`, so they also get the latest 26.x rather than an older cached one.
+- `frontend/package.json` declares `engines.node` as `^22.22.2 || ^24.15.0 || >=26.0.0`, the strictest range among the dependencies, so it may rise when they do. Node 22 and 24 inside that range still install, but CI does not test them.
 - `frontend/.npmrc` sets `engine-strict=true`, so `npm ci` on an older Node stops with an engine error instead of installing and leaving tests to fail for reasons that have nothing to do with your change.
 
 ## AI-Assisted Contributions
